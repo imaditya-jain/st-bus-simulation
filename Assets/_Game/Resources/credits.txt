@@ -1,0 +1,70 @@
+ST BUS SIM
+Developed by Aditya Nitin Burse (Jain)
+
+A fan-made driving game. Not affiliated with or endorsed by MSRTC; no official logos or livery are used.
+
+Made with Unity (Universal Render Pipeline, uGUI).
+Game code, road and stand builders, sounds and placeholder models: generated for this project.
+Textures: Poly Haven and ambientCG (CC0).
+Sounds: see the list below.
+Vehicle models: see the list below.
+Map data © OpenStreetMap contributors (ODbL): roads, streets, buildings, shop and place names. Routing: OSRM.
+State outline and rivers: Natural Earth (public domain).
+Fonts: Rajdhani and Noto Sans Devanagari (SIL Open Font License), Material Icons (Apache 2.0).
+
+Third-party assets:
+- Rajdhani font  by Indian Type Foundry  (SIL Open Font License 1.1 (Assets/_Game/Resources/Fonts/OFL-Rajdhani.txt))  https://fonts.google.com/specimen/Rajdhani
+- Material Icons font  by Google  (Apache License 2.0 (Assets/_Game/Resources/Fonts/MaterialIcons-LICENSE.txt))  https://github.com/google/material-design-icons
+- DejaVu Sans Bold (the "½" on the fuel gauge, drawn by tools/make_dash.py)  by DejaVu fonts  (Bitstream Vera / DejaVu license (free))  https://dejavu-fonts.github.io
+- Dashboard, gearbox, switch, steering-wheel, pedal, Paithani-border, rangoli and logo art  by made for this game (tools/make_dash.py, tools/make_icons.py, tools/make_theme.py)  (project's own)  -
+- Oleander, bougainvillea and Ashoka leaf textures  by made for this game (tools/make_vegetation.py)  (project's own)  -
+- Grass 004 texture (green fields and grass)  by ambientCG  (CC0)  https://ambientcg.com/a/Grass004
+- Asphalt 02 texture  by Poly Haven  (CC0)  https://polyhaven.com/a/asphalt_02
+- Gravel Road texture  by Poly Haven  (CC0)  https://polyhaven.com/a/gravel_road
+- Dry Mud Field 001 texture  by Poly Haven  (CC0)  https://polyhaven.com/a/dry_mud_field_001
+- Aerial Grass Rock texture  by Poly Haven  (CC0)  https://polyhaven.com/a/aerial_grass_rock
+- Farm Soil texture  by Poly Haven  (CC0)  https://polyhaven.com/a/farm_soil
+- Brushed Concrete texture  by Poly Haven  (CC0)  https://polyhaven.com/a/brushed_concrete
+- Corrugated Iron 02 texture  by Poly Haven  (CC0)  https://polyhaven.com/a/corrugated_iron_02
+- Dry Ground 01 texture  by Poly Haven  (CC0)  https://polyhaven.com/a/dry_ground_01
+- Red Laterite Soil Stones texture  by Poly Haven  (CC0)  https://polyhaven.com/a/red_laterite_soil_stones
+- Forest Leaves 02 texture  by Poly Haven  (CC0)  https://polyhaven.com/a/forest_leaves_02
+- Rock Face 03 texture  by Poly Haven  (CC0)  https://polyhaven.com/a/rock_face_03
+- Bark Brown 01 texture  by Poly Haven  (CC0)  https://polyhaven.com/a/bark_brown_01
+- Bark Bluegum texture  by Poly Haven  (CC0)  https://polyhaven.com/a/bark_bluegum
+- Bark Willow texture  by Poly Haven  (CC0)  https://polyhaven.com/a/bark_willow
+- Concrete Panels texture  by Poly Haven  (CC0)  https://polyhaven.com/a/concrete_panels
+- Brushed Concrete 2 texture  by Poly Haven  (CC0)  https://polyhaven.com/a/brushed_concrete_2
+- Concrete Pavers texture  by Poly Haven  (CC0)  https://polyhaven.com/a/concrete_pavers
+- Concrete Pavement texture  by Poly Haven  (CC0)  https://polyhaven.com/a/concrete_pavement
+- Rolling shutter model (rollershutter_door, on the town shop fronts)  by Poly Haven  (CC0)  https://polyhaven.com/a/rollershutter_door
+- Bus-stand radio adverts (Pravin pickles, Ambari masale)  by the brands' own adverts, supplied by the developer  (For testing only; to be replaced (or used with the owners' permission) before release)  `ads sound/`
+- Tree Pack 01 (12 trees used: full model near, baked impostor far)  by CGTrader author (Tree_Pack_01.fbx)  (Royalty Free (CGTrader free model))  https://www.cgtrader.com
+- Auto-rickshaw (Rickshaw.fbx; recoloured)  by CGTrader author  (Royalty Free (CGTrader free model))  https://www.cgtrader.com
+- Sport bike (Kawasaki Ninja ZX-6R likeness)  by CGTrader author (MalikStudio_CG)  (Royalty Free; a real brand's design: for testing, check before release)  https://www.cgtrader.com
+- Tipper truck (constuction_vehicle_5.fbx; "SHACMAN" lettering)  by CGTrader author  (Royalty Free; carries a real brand name: for testing, check before release)  https://www.cgtrader.com
+- Tanker truck (36 truck.obj; recoloured)  by CGTrader author  (Royalty Free (CGTrader free model))  https://www.cgtrader.com
+- Bus (Leyland 1.fbx; recoloured)  by CGTrader author  (Royalty Free (CGTrader free model))  https://www.cgtrader.com
+- Road network, bridges, villages, land use, city streets and buildings, chowks, metro, flyovers  by OpenStreetMap contributors  (ODbL 1.0 (credit: "Map data © OpenStreetMap contributors"))  https://www.openstreetmap.org/copyright
+- Driving routes  by OSRM (Project OSRM), on OpenStreetMap data  (BSD-2 (service), ODbL (data))  https://project-osrm.org
+- Elevations (SRTM 30 m)  by NASA / USGS, via OpenTopoData  (Public domain)  https://www.opentopodata.org
+- State outline and rivers  by Natural Earth  (Public domain)  https://www.naturalearthdata.com
+- Mercedes-Benz Citaro G engine (player's bus engine: idle, cruise and pulling loops) (sound)  by Cassiopeia sweet  (Public domain)  https://commons.wikimedia.org/wiki/File:Kanachu_A204_Sound.ogg
+- Bus engine start / shut-down inside (sound)  by 13FPanska_Sychra_Petr  (CC0)  https://freesound.org/people/13FPanska_Sychra_Petr/sounds/379386/ and /379389/
+- Air brakes loud (the stop "pssht", spring brake) (sound)  by rabbydaw  (CC0)  https://freesound.org/people/rabbydaw/sounds/504865/
+- Cement mixer truck air brake (brake hiss) (sound)  by buzkill  (CC0)  https://freesound.org/people/buzkill/sounds/825463/
+- Bus coach ext pull up, brake air release, idle (air dryer purge, traffic bus engine) (sound)  by kyles  (CC0)  https://freesound.org/people/kyles/sounds/454420/
+- Bus closing door (door open / close) (sound)  by am7  (CC0)  https://freesound.org/people/am7/sounds/520753/
+- "Bus horn long" - an Indian bus leaving the bus terminal, Kozhikode (the bus horn) (sound)  by arundasstp  (CC BY 4.0 (attribution: "Bus horn long" by arundasstp, freesound.org/s/403981, CC BY 4.0))  https://freesound.org/people/arundasstp/sounds/403981/
+- Routemaster bell (conductor's bell) (sound)  by peteberry007  (CC0)  https://freesound.org/people/peteberry007/sounds/475211/
+- Turn signals and driving truck interior (indicator relay) (sound)  by PostProdDog  (CC0)  https://freesound.org/people/PostProdDog/sounds/503748/
+- Long-distance coach on a German highway (tyre roar) (sound)  by corkob  (CC0)  https://freesound.org/people/corkob/sounds/392691/
+- Bus in India - interior (body rattle) (sound)  by florianreichelt  (CC0)  https://freesound.org/people/florianreichelt/sounds/434850/
+- Indian auto-rickshaw, start, leave and approach (auto engine) (sound)  by Kriaa  (CC0)  https://freesound.org/people/Kriaa/sounds/353664/
+- Motorcycle idles at intersection (motorbike engine) (sound)  by Tom_Kaszuba  (CC0)  https://freesound.org/people/Tom_Kaszuba/sounds/690514/
+- Truck engine semi trailer idle (truck engine) (sound)  by kyles  (CC0)  https://freesound.org/people/kyles/sounds/637916/
+- Old big Toyota car idle (car engine) (sound)  by chiliwau  (CC0)  https://freesound.org/people/chiliwau/sounds/772236/
+- Tractor idle (tractor engine) (sound)  by kyles  (CC0)  https://freesound.org/people/kyles/sounds/453983/
+- Truck horns (sound)  by ikbenraar  (CC0)  https://freesound.org/people/ikbenraar/sounds/570603/
+- Car horn (Honda Civic) (sound)  by zerolagtime  (CC0)  https://freesound.org/people/zerolagtime/sounds/66585/
+- BEEP BEEP (auto-rickshaw / motorbike horn) (sound)  by Anzbot  (CC0)  https://freesound.org/people/Anzbot/sounds/563346/

@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/_Game/Scenes/Boot.unity
+    guid: 106f93e2184aee7908757311d8d88364
+  - enabled: 1
+    path: Assets/_Game/Scenes/MainMenu.unity
+    guid: 2c38961ed988249449d8553e311bfdbc
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_Vidarbha.unity
+    guid: b6b585f4ad4375f20ae2a93fb4cb0ad9
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_Samruddhi.unity
+    guid: 15740d514d585b9d7988e5142a293982
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_SamruddhiWardhaKaranja.unity
+    guid: 2dd57462f25c746c58f90e2873f9b2c0
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_SamruddhiKaranjaJalna.unity
+    guid: c0a6fcef3f3b5cb0f9d7d6fed8f9620a
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_SamruddhiJalnaSambhajinagar.unity
+    guid: 8dd2d8da1d62c8bdea4f556fa72766d9
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_SamruddhiSambhajinagarShirdi.unity
+    guid: 6004b7325fbeeea438343fd2fe1e7945
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_SamruddhiShirdiIgatpuri.unity
+    guid: 1762d626055c709a5bc1bab0024a89e2
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_SamruddhiIgatpuriThane.unity
+    guid: 3f7261a20dad955e3928e6c8575c7206
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_NagpurAmravati.unity
+    guid: e2589fef1e14aa3628797dd5941f1c3d
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_WardhaAmravati.unity
+    guid: 05b546cd8e10b4e3fbd7f246965bed1b
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_NagpurHinganghat.unity
+    guid: 18f7234f8b25d1d7cb22a1c2d765fcba
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_AmravatiAkola.unity
+    guid: 13c4cfd1b261cec6994bf4c179b9b13f
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_AmravatiKaranja.unity
+    guid: 5ed98b052279d7ef0be740feaa255998
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_AkolaWashim.unity
+    guid: 636ec147e57015bf385e9bbf7cae324e
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_KaranjaWashim.unity
+    guid: d99bd10b8739f06b9b886fc273b6c7d3
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_WashimRisod.unity
+    guid: c6b1db8592c1c5f51bcb2c1c729c5fd6
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_KaranjaManora.unity
+    guid: 1f46763fc6fc562fa9bcaff064fbd043
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_Melghat.unity
+    guid: 8ba1108b0ccb4bcdf86b4c60e5afd38d
+  - enabled: 1
+    path: Assets/_Game/Scenes/World_PuneKhandala.unity
+    guid: 056a100acc33033d0b0b7e8361289e9b
+  m_configObjects: {}

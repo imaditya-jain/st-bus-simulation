@@ -1,0 +1,22 @@
+{
+ "engine": "Mercedes-Benz six-cylinder (Citaro G)",
+ "idle_rpm": 552.2,
+ "layers": [
+  {
+   "clip": "eng_merc_idle",
+   "rpm": 552.2
+  },
+  {
+   "clip": "eng_merc_low",
+   "rpm": 915.5
+  },
+  {
+   "clip": "eng_merc_mid",
+   "rpm": 1139.6
+  },
+  {
+   "clip": "eng_merc_high",
+   "rpm": 1426.8
+  }
+ ]
+}

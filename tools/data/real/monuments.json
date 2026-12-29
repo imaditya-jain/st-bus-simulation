@@ -1,0 +1,74 @@
+[
+ {
+  "town": "NAGPUR",
+  "query": "Deekshabhoomi",
+  "lat": 21.1282013,
+  "lon": 79.06693,
+  "name": "Deekshabhoomi, South Ambazari Road, Vasant Nagar, Dhantoli, ",
+  "src": "nominatim"
+ },
+ {
+  "town": "NAGPUR",
+  "query": "Zero Mile",
+  "lat": 21.1466946,
+  "lon": 79.0806347,
+  "name": "Zero Mile, dattaji didodkar marg, Ramdaspeth, Nagpur City, N",
+  "src": "nominatim"
+ },
+ {
+  "town": "NAGPUR",
+  "query": "Nagpur Junction",
+  "lat": 21.1523049,
+  "lon": 79.0883992,
+  "name": "Nagpur Junction, Platform 2/3 Ramp, Santra Bazaar, Mominpura",
+  "src": "nominatim"
+ },
+ {
+  "town": "WARDHA",
+  "query": "Vishwa Shanti Stupa",
+  "lat": 20.7482571,
+  "lon": 78.6181,
+  "name": "Vishwa Shanti Stupa, SH258, Wardha, Maharashtra, 442001, Ind",
+  "src": "nominatim"
+ },
+ {
+  "town": "AMRAVATI",
+  "query": "Ambadevi",
+  "lat": 20.927319,
+  "lon": 77.7477264,
+  "name": "Keertan Sabhagruh , Ambadevi Matth, Jaisthabh to Jawahar Gat",
+  "src": "nominatim"
+ },
+ {
+  "town": "KARANJA",
+  "query": "Guru Mandir",
+  "lat": 20.4791557,
+  "lon": 77.494884,
+  "name": "Guru Mandir Road, Karanja (Laad), Karanja, Washim, Maharasht",
+  "src": "nominatim"
+ },
+ {
+  "town": "PUNE",
+  "query": "Sarasbaug",
+  "lat": 18.5004949,
+  "lon": 73.8529037,
+  "name": "Sarasbaug, swargate, Swargate, Pune, Pune City Subdistrict, ",
+  "src": "nominatim"
+ },
+ {
+  "town": "PUNE",
+  "query": "Shaniwar Wada",
+  "lat": 18.5193826,
+  "lon": 73.8553566,
+  "name": "Shaniwar Wada, Shivaji Road, Kasba Peth, Pune, Pune City Sub",
+  "src": "nominatim"
+ },
+ {
+  "town": "SAMBHAJINAGAR",
+  "query": "Bibi Ka Maqbara",
+  "lat": 19.9014476,
+  "lon": 75.3202331,
+  "name": "Bibi Ka Maqbara, Chhatrapati Sambhajinagar, Maharashtra, 431",
+  "src": "nominatim"
+ }
+]

@@ -1,0 +1,724 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+/// <summary>
+/// One-click road for any RouteSpec: terrain (fields, hills, trees, a river), a two-lane highway with shoulders and
+/// markings, speed breakers, milestones, green signboards and a bridge. No third-party packages needed;
+/// Poly Haven textures in Assets/_Game/Textures/PolyHaven are used automatically when present.
+/// </summary>
+public static class RoadBuilder
+{
+    const string MeshDir = "Assets/_Game/Models/Road";
+    const string PropDir = "Assets/_Game/Prefabs/CityProps";
+    const string PolyHaven = "Assets/_Game/Textures/PolyHaven";
+    const float HalfRoad = 3.5f;        // 7 m carriageway, two lanes
+
+    // The route being built
+    static RouteSpec S;
+    static float ShoulderOuter => HalfRoad + S.shoulder;
+    static float BridgeFrom => S.bridgeCentre - 35f;
+    static float BridgeTo => S.bridgeCentre + 35f;
+    static bool HasBridge => S.bridgeCentre >= 0f;
+    static string P => S.id + "_";      // asset name prefix, so routes do not overwrite each other
+
+    // Terrain
+    static readonly Vector3 TerrainOrigin0 = new Vector3(-500f, 0f, -160f);
+    static Vector3 TerrainOrigin => TerrainOrigin0;
+    static Vector3 TerrainSize => new Vector3(1000f, 60f, S.gameLength + 300f);
+    static int HeightRes => S.gameLength > 1800f ? 2049 : 1025;
+    const int AlphaRes = 512;
+
+    static Vector3[] pts;      // 1 m spacing in z
+    static float[] cum;        // cumulative length
+    static Vector3[] right;    // horizontal right vector per point
+
+    static float RoadX(float z) => S.RoadX(z);
+    static float RoadY(float z) => S.RoadY(z);
+
+    // ------------------------------------------------------------------ menus
+
+    [MenuItem("ST Bus Sim/4. Build Day 2 Road (Nagpur-Wardha)")]
+    static void BuildWardhaMenu()
+    {
+        var scene = BuildScene(RouteSpecs.NagpurWardha);
+        EditorSceneManager.SaveScene(scene, "Assets/_Game/Scenes/Day2_NagpurWardha.unity");
+        Day1Setup.AddSceneToBuild("Assets/_Game/Scenes/Day2_NagpurWardha.unity");
+        AssetDatabase.SaveAssets();
+        Debug.Log($"Day 2 road ready: Day2_NagpurWardha. Length {cum[cum.Length - 1]:0} m = {S.realKm} km real. Press Play.");
+    }
+
+    /// <summary>New scene with lighting, the road, terrain, props and the bus. The caller saves it.</summary>
+    internal static UnityEngine.SceneManagement.Scene BuildScene(RouteSpec spec)
+    {
+        S = spec;
+        Directory.CreateDirectory(MeshDir);
+        Directory.CreateDirectory(PropDir);
+        Directory.CreateDirectory("Assets/_Game/Scenes");
+        Directory.CreateDirectory(PolyHaven);
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        Day1Setup.CreateLighting();
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogColor = new Color(0.78f, 0.84f, 0.90f);
+        RenderSettings.fogStartDistance = 250f;
+        RenderSettings.fogEndDistance = 1100f;
+
+        BuildCentreLine();
+        var root = new GameObject("Road_" + spec.fromCity + "_" + spec.toCity);
+
+        var materials = new Mats();
+        BuildTerrain(root.transform, materials);
+        BuildRoadMeshes(root.transform, materials);
+        if (HasBridge) BuildBridge(root.transform, materials);
+        BuildSpeedBreakers(root.transform, materials);
+        BuildMilestonesAndSigns(root.transform, materials);
+
+        var path = root.AddComponent<RoadPath>();
+        path.fromCity = spec.fromCity;
+        path.toCity = spec.toCity;
+        path.points = pts;
+        path.cumulative = cum;
+        path.realKm = spec.realKm;
+        path.trafficSpeedScale = spec.trafficSpeedScale;
+
+        var t0 = (pts[3] - pts[0]).normalized;
+        Day1Setup.CreatePlayer(pts[6] + Vector3.up * 0.9f, Quaternion.LookRotation(new Vector3(t0.x, 0f, t0.z)));
+        return scene;
+    }
+
+    // ------------------------------------------------------------------ centre line
+
+    static void BuildCentreLine()
+    {
+        int n = (int)S.gameLength + 1;
+        pts = new Vector3[n];
+        cum = new float[n];
+        right = new Vector3[n];
+        for (int i = 0; i < n; i++) pts[i] = new Vector3(RoadX(i), RoadY(i), i);
+        for (int i = 1; i < n; i++) cum[i] = cum[i - 1] + Vector3.Distance(pts[i], pts[i - 1]);
+        for (int i = 0; i < n; i++)
+        {
+            var a = pts[Mathf.Max(0, i - 1)];
+            var b = pts[Mathf.Min(n - 1, i + 1)];
+            var t = b - a; t.y = 0f; t.Normalize();
+            right[i] = new Vector3(t.z, 0f, -t.x);
+        }
+    }
+
+    static Vector3 Pt(int i, float off, float dy) => pts[i] + right[i] * off + Vector3.up * dy;
+    static int IndexForZ(float z) => Mathf.Clamp(Mathf.RoundToInt(z), 0, pts.Length - 1);
+
+    // ------------------------------------------------------------------ materials
+
+    class Mats
+    {
+        public Material asphalt, shoulder, marking, concrete, water, breaker, stone, stoneTop, signGreen, signYellow, post, trunk, leaves, leaves2;
+        public TerrainLayer[] layers;
+
+        public Mats()
+        {
+            var asphaltTex = FindPolyHaven("asphalt") ?? Day1Setup.MakeTexture("asphalt_placeholder", 256, 256, (x, y) =>
+            {
+                float u = x / 255f;
+                float n = Mathf.PerlinNoise(x * 0.5f, y * 0.5f) * 0.05f + Random.value * 0.02f;
+                float wear = Mathf.Exp(-Mathf.Pow((u - 0.27f) / 0.08f, 2f)) + Mathf.Exp(-Mathf.Pow((u - 0.73f) / 0.08f, 2f));
+                float g = 0.30f - wear * 0.06f + n;
+                return new Color(g, g, g * 1.03f);
+            });
+            var shoulderTex = FindPolyHaven("gravel") ?? FindPolyHaven("rock") ?? Day1Setup.MakeTexture("shoulder_placeholder", 128, 128, (x, y) =>
+            {
+                float n = Mathf.PerlinNoise(x * 0.3f, y * 0.3f) * 0.12f + Random.value * 0.05f;
+                return new Color(0.50f + n, 0.43f + n, 0.33f + n * 0.8f);
+            });
+            asphalt = WithNormal(Day1Setup.Mat("Road_Asphalt", Color.white, 0.15f, 0f, asphaltTex), asphaltTex);
+            shoulder = WithNormal(Day1Setup.Mat("Road_Shoulder", Color.white, 0.05f, 0f, shoulderTex, new Vector2(1f, 1f)), shoulderTex);
+            marking = Day1Setup.Mat("Road_Marking", new Color(0.92f, 0.92f, 0.88f), 0.2f);
+            concrete = Day1Setup.Mat("Concrete", new Color(0.62f, 0.62f, 0.60f), 0.1f);
+            water = Day1Setup.Mat("River_Water", new Color(0.22f, 0.36f, 0.36f), 0.95f);
+            var stripe = Day1Setup.MakeTexture("breaker_stripes", 64, 4, (x, y) => (x / 8) % 2 == 0 ? new Color(0.95f, 0.8f, 0.1f) : new Color(0.08f, 0.08f, 0.08f));
+            breaker = Day1Setup.Mat("SpeedBreaker", Color.white, 0.2f, 0f, stripe);
+            stone = Day1Setup.Mat("Milestone_Body", new Color(0.88f, 0.88f, 0.84f), 0.15f);
+            stoneTop = Day1Setup.Mat("Milestone_Top", new Color(0.95f, 0.75f, 0.1f), 0.2f);
+            signGreen = Day1Setup.Mat("Sign_Green", new Color(0.02f, 0.38f, 0.18f), 0.3f);
+            signYellow = Day1Setup.Mat("Sign_Yellow", new Color(0.95f, 0.78f, 0.1f), 0.3f);
+            post = Day1Setup.Mat("Sign_Post", new Color(0.35f, 0.35f, 0.37f), 0.3f, 0.5f);
+            trunk = Day1Setup.Mat("Tree_Trunk", new Color(0.30f, 0.20f, 0.12f), 0.1f);
+            leaves = Day1Setup.Mat("Tree_Leaves", new Color(0.13f, 0.38f, 0.12f), 0.15f);
+            leaves2 = Day1Setup.Mat("Tree_Leaves2", new Color(0.30f, 0.45f, 0.10f), 0.15f);
+
+            var crop = FindPolyHaven("grass") ?? Day1Setup.MakeTexture("field_crop", 128, 128, (x, y) =>
+            {
+                float n = Mathf.PerlinNoise(x * 0.25f, y * 0.25f);
+                float row = (x / 6) % 2 == 0 ? 0.04f : 0f;
+                return new Color(0.22f + n * 0.08f + row, 0.42f + n * 0.12f + row, 0.14f + n * 0.04f);
+            });
+            var dry = FindPolyHaven("dry") ?? Day1Setup.MakeTexture("field_dry", 128, 128, (x, y) =>
+            {
+                float n = Mathf.PerlinNoise(x * 0.2f + 9f, y * 0.2f);
+                return new Color(0.62f + n * 0.1f, 0.54f + n * 0.1f, 0.30f + n * 0.05f);
+            });
+            var soil = FindPolyHaven("soil") ?? FindPolyHaven("dirt") ?? FindPolyHaven("ground") ?? Day1Setup.MakeTexture("field_soil", 128, 128, (x, y) =>
+            {
+                float n = Mathf.PerlinNoise(x * 0.3f + 4f, y * 0.3f + 4f);
+                return new Color(0.42f + n * 0.08f, 0.30f + n * 0.06f, 0.22f + n * 0.04f);
+            });
+            layers = new[] { Layer("Layer_Crop", crop), Layer("Layer_Dry", dry), Layer("Layer_Soil", soil) };
+        }
+
+        static TerrainLayer Layer(string name, Texture2D tex)
+        {
+            var l = new TerrainLayer { diffuseTexture = tex, normalMapTexture = NormalFor(tex), tileSize = new Vector2(10f, 10f), smoothness = 0f };
+            AssetDatabase.CreateAsset(l, $"Assets/_Game/Materials/{name}.terrainlayer");
+            return l;
+        }
+    }
+
+    internal static Texture2D FindPolyHaven(string keyword)
+    {
+        if (!AssetDatabase.IsValidFolder(PolyHaven)) return null;
+        foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { PolyHaven }))
+        {
+            string p = AssetDatabase.GUIDToAssetPath(guid);
+            string n = Path.GetFileNameWithoutExtension(p).ToLowerInvariant();
+            if (!n.Contains(keyword)) continue;
+            if (!(n.Contains("_diff") || n.Contains("_col") || n.Contains("albedo"))) continue;   // colour maps only
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
+        }
+        return null;
+    }
+
+    /// <summary>The matching normal map of a Poly Haven colour map (name_diff_1k -> name_nor_gl_1k), or null.</summary>
+    internal static Texture2D NormalFor(Texture2D diffuse)
+    {
+        if (diffuse == null) return null;
+        string p = AssetDatabase.GetAssetPath(diffuse);
+        if (!p.Contains("_diff")) return null;
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(p.Replace("_diff", "_nor_gl"));
+    }
+
+    /// <summary>Adds the normal map (surface detail) to a material made from a Poly Haven colour map.</summary>
+    internal static Material WithNormal(Material m, Texture2D diffuse, float strength = 1f)
+    {
+        var n = NormalFor(diffuse);
+        if (n == null || !m.HasProperty("_BumpMap")) return m;
+        m.SetTexture("_BumpMap", n);
+        if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", strength);
+        m.EnableKeyword("_NORMALMAP");
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    // ------------------------------------------------------------------ mesh helper
+
+    class MB
+    {
+        public List<Vector3> v = new List<Vector3>();
+        public List<Vector2> uv = new List<Vector2>();
+        public List<int>[] tris;
+        public MB(int subs) { tris = new List<int>[subs]; for (int i = 0; i < subs; i++) tris[i] = new List<int>(); }
+
+        public Mesh ToMesh(string name)
+        {
+            var m = new Mesh { name = P + name };
+            if (v.Count > 65000) m.indexFormat = IndexFormat.UInt32;
+            m.SetVertices(v);
+            m.SetUVs(0, uv);
+            m.subMeshCount = tris.Length;
+            for (int i = 0; i < tris.Length; i++) m.SetTriangles(tris[i], i);
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            AssetDatabase.CreateAsset(m, $"{MeshDir}/{P}{name}.asset");
+            return m;
+        }
+    }
+
+    /// <summary>Strip between two lateral edges along samples [from..to]. Faces up when B is to the right of A.</summary>
+    static void Ribbon(MB mb, int sub, int from, int to, float offA, float dyA, float offB, float dyB, float uA, float uB, float vTile)
+    {
+        if (to <= from) return;
+        int start = mb.v.Count;
+        for (int i = from; i <= to; i++)
+        {
+            mb.v.Add(Pt(i, offA, dyA)); mb.uv.Add(new Vector2(uA, cum[i] / vTile));
+            mb.v.Add(Pt(i, offB, dyB)); mb.uv.Add(new Vector2(uB, cum[i] / vTile));
+        }
+        for (int k = 0; k < to - from; k++)
+        {
+            int a0 = start + 2 * k, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
+            var t = mb.tris[sub];
+            t.Add(a0); t.Add(a1); t.Add(b0);
+            t.Add(b0); t.Add(a1); t.Add(b1);
+        }
+    }
+
+    static void Beam(MB mb, int sub, int from, int to, float x0, float x1, float y0, float y1, bool bottom)
+    {
+        Ribbon(mb, sub, from, to, x0, y1, x1, y1, 0f, 1f, 2f);
+        Ribbon(mb, sub, from, to, x0, y0, x0, y1, 0f, 1f, 2f);
+        Ribbon(mb, sub, from, to, x1, y1, x1, y0, 0f, 1f, 2f);
+        if (bottom) Ribbon(mb, sub, from, to, x1, y0, x0, y0, 0f, 1f, 2f);
+    }
+
+    static GameObject MeshObject(string name, Transform parent, Mesh mesh, Material[] mats, bool collider)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+        if (collider) go.AddComponent<MeshCollider>().sharedMesh = mesh;
+        return go;
+    }
+
+    // ------------------------------------------------------------------ road
+
+    static void BuildRoadMeshes(Transform parent, Mats m)
+    {
+        int last = pts.Length - 1;
+        int bA = HasBridge ? IndexForZ(BridgeFrom) : last, bB = HasBridge ? IndexForZ(BridgeTo) : last;
+        float so = ShoulderOuter;
+
+        var mb = new MB(2);
+        Ribbon(mb, 0, 0, last, -HalfRoad, 0f, HalfRoad, 0f, 0f, 1f, 7f);
+        var segments = HasBridge ? new[] { (0, bA), (bB, last) } : new[] { (0, last) };
+        foreach (var seg in segments)
+        {
+            Ribbon(mb, 1, seg.Item1, seg.Item2, -so, -0.08f, -HalfRoad, 0f, 0f, 0.4f, 4f);
+            Ribbon(mb, 1, seg.Item1, seg.Item2, HalfRoad, 0f, so, -0.08f, 0f, 0.4f, 4f);
+            Ribbon(mb, 1, seg.Item1, seg.Item2, -so - 1.8f, -0.8f, -so, -0.08f, 0f, 0.4f, 4f);   // skirts hide the terrain seam
+            Ribbon(mb, 1, seg.Item1, seg.Item2, so, -0.08f, so + 1.8f, -0.8f, 0f, 0.4f, 4f);
+        }
+        if (HasBridge)
+        {
+            Ribbon(mb, 1, bA, bB, -so, 0f, -HalfRoad, 0f, 0f, 0.4f, 4f);
+            Ribbon(mb, 1, bA, bB, HalfRoad, 0f, so, 0f, 0f, 0.4f, 4f);
+        }
+        var road = MeshObject("Road", parent, mb.ToMesh("RoadSurface"), new[] { m.asphalt, m.shoulder }, true);
+        road.layer = 0;
+
+        // Markings: solid edge lines and a dashed centre line (4 m on, 5 m off)
+        var mk = new MB(1);
+        Ribbon(mk, 0, 0, last, -HalfRoad + 0.05f, 0.03f, -HalfRoad + 0.2f, 0.03f, 0f, 1f, 4f);
+        Ribbon(mk, 0, 0, last, HalfRoad - 0.2f, 0.03f, HalfRoad - 0.05f, 0.03f, 0f, 1f, 4f);
+        for (int i = 0; i < last; i++)
+            if (i % 9 < 4) Ribbon(mk, 0, i, i + 1, -0.08f, 0.03f, 0.08f, 0.03f, 0f, 1f, 4f);
+        MeshObject("Markings", parent, mk.ToMesh("RoadMarkings"), new[] { m.marking }, false);
+    }
+
+    // ------------------------------------------------------------------ bridge
+
+    static void BuildBridge(Transform parent, Mats m)
+    {
+        int a = IndexForZ(BridgeFrom), b = IndexForZ(BridgeTo);
+        float so = ShoulderOuter;
+        var mb = new MB(1);
+        Beam(mb, 0, a, b, -so - 0.3f, so + 0.3f, -1.3f, -0.05f, true);
+        Beam(mb, 0, a, b, -so - 0.3f, -so + 0.05f, 0f, 1.0f, false);
+        Beam(mb, 0, a, b, so - 0.05f, so + 0.3f, 0f, 1.0f, false);
+        MeshObject("Bridge", parent, mb.ToMesh("BridgeDeck"), new[] { m.concrete }, true);
+
+        float bed = RoadY(S.bridgeCentre) - 8.5f;
+        foreach (float z in new[] { S.bridgeCentre - 18f, S.bridgeCentre, S.bridgeCentre + 18f })
+        {
+            int i = IndexForZ(z);
+            var pier = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pier.name = "Pier";
+            pier.transform.SetParent(parent, false);
+            float top = pts[i].y - 1.3f;
+            float h = top - (bed - 0.5f);
+            pier.transform.position = new Vector3(pts[i].x, bed - 0.5f + h * 0.5f, pts[i].z);
+            pier.transform.rotation = Quaternion.LookRotation(new Vector3(-right[i].z, 0f, right[i].x));
+            pier.transform.localScale = new Vector3(so * 2f - 1.5f, h, 1.4f);
+            pier.GetComponent<Renderer>().sharedMaterial = m.concrete;
+        }
+
+        var wmb = new MB(1);
+        float waterY = bed + 2.0f;
+        for (float x = TerrainOrigin.x; x <= TerrainOrigin.x + TerrainSize.x + 0.1f; x += 10f)
+        {
+            float zr = RiverCentre(x);
+            wmb.v.Add(new Vector3(x, waterY, zr + 34f)); wmb.uv.Add(new Vector2(x / 20f, 0f));
+            wmb.v.Add(new Vector3(x, waterY, zr - 34f)); wmb.uv.Add(new Vector2(x / 20f, 3f));
+        }
+        for (int k = 0; k < wmb.v.Count / 2 - 1; k++)
+        {
+            int a0 = 2 * k, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
+            wmb.tris[0].AddRange(new[] { a0, a1, b0, b0, a1, b1 });
+        }
+        var w = MeshObject("River", parent, wmb.ToMesh("RiverWater"), new[] { m.water }, false);
+        w.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+    }
+
+    static float RiverCentre(float x) => S.bridgeCentre + 28f * Mathf.Sin((x - RoadX(S.bridgeCentre)) / 100f);
+
+    // ------------------------------------------------------------------ speed breakers
+
+    static void BuildSpeedBreakers(Transform parent, Mats m)
+    {
+        var mb = new MB(1);
+        const int steps = 10;
+        for (int s = 0; s <= steps; s++)
+        {
+            float t = s / (float)steps;
+            float z = (t - 0.5f) * 3.4f;
+            float y = 0.12f * Mathf.Cos((t - 0.5f) * Mathf.PI);
+            mb.v.Add(new Vector3(-HalfRoad, y, z)); mb.uv.Add(new Vector2(0f, t));
+            mb.v.Add(new Vector3(HalfRoad, y, z)); mb.uv.Add(new Vector2(14f, t));
+        }
+        for (int k = 0; k < steps; k++)
+        {
+            int a0 = 2 * k, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
+            mb.tris[0].AddRange(new[] { a0, a1, b0, b0, a1, b1 });
+        }
+        var mesh = mb.ToMesh("SpeedBreaker");
+
+        foreach (float z in S.speedBreakers)
+        {
+            if (HasBridge && z > BridgeFrom - 10f && z < BridgeTo + 10f) continue;
+            int i = IndexForZ(z);
+            var t = (pts[Mathf.Min(i + 1, pts.Length - 1)] - pts[i]); t.y = 0f;
+            var go = MeshObject("SpeedBreaker", parent, mesh, new[] { m.breaker }, true);
+            go.transform.SetPositionAndRotation(pts[i] + Vector3.up * 0.02f, Quaternion.LookRotation(t));
+        }
+    }
+
+    // ------------------------------------------------------------------ milestones and signs
+
+    static Font font;
+
+    internal static TextMesh MakeText(Transform parent, string text, float letterHeight, Color color, Vector3 localPos)
+    {
+        if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        var go = new GameObject("Text");
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPos;
+        var tm = go.AddComponent<TextMesh>();
+        tm.font = font;
+        tm.text = text;
+        tm.fontSize = 120;
+        tm.characterSize = letterHeight * 10f / 120f;
+        tm.anchor = TextAnchor.MiddleCenter;
+        tm.alignment = TextAlignment.Center;
+        tm.color = color;
+        go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+        return tm;
+    }
+
+    static float KmAway(float z) => S.realKm * cum[IndexForZ(z)] / cum[cum.Length - 1];
+    static float KmRemaining(float z) => S.realKm - KmAway(z);
+    static string To => S.toCity.ToUpperInvariant();
+    static string From => S.fromCity.ToUpperInvariant();
+
+    static void BuildMilestonesAndSigns(Transform parent, Mats m)
+    {
+        var holder = new GameObject("Milestones").transform;
+        holder.SetParent(parent, false);
+
+        // One stone every 6 real km, on the left (India drives on the left)
+        float step = 6f * S.MetresPerKm;
+        for (float z = step; z < S.gameLength - 20f; z += step)
+        {
+            if (HasBridge && z >= BridgeFrom - 10f && z <= BridgeTo + 10f) continue;
+            int i = IndexForZ(z);
+            var t = pts[Mathf.Min(i + 1, pts.Length - 1)] - pts[i]; t.y = 0f;
+            var stone = new GameObject($"Milestone_{Mathf.RoundToInt(KmAway(z))}").transform;
+            stone.SetParent(holder, false);
+            stone.SetPositionAndRotation(Pt(i, -ShoulderOuter - 1.4f, -0.1f), Quaternion.LookRotation(t));
+            Day1Setup.Part(PrimitiveType.Cube, "Body", stone, new Vector3(0f, 0.4f, 0f), new Vector3(0.45f, 0.8f, 0.2f), m.stone);
+            Day1Setup.Part(PrimitiveType.Cube, "Top", stone, new Vector3(0f, 0.9f, 0f), new Vector3(0.45f, 0.2f, 0.2f), m.stoneTop);
+            MakeText(stone, $"{To} {Mathf.RoundToInt(KmRemaining(z))}\n{From} {Mathf.RoundToInt(KmAway(z))}", 0.07f, Color.black, new Vector3(0f, 0.42f, -0.11f));
+        }
+
+        // Green direction boards: at the start, at 46% and 91% of the way, welcome sign near the end
+        Sign(holder, m, 40f, $"{To}  {S.realKm:0} km\n{From}", true);
+        foreach (float f in new[] { 0.46f, 0.91f })
+        {
+            float z = Mathf.Round(S.gameLength * f);
+            if (HasBridge && z > BridgeFrom - 60f && z < BridgeTo + 10f) z = BridgeTo + 30f;
+            Sign(holder, m, z, $"{To}  {Mathf.RoundToInt(KmRemaining(z))} km", true);
+        }
+        Sign(holder, m, S.gameLength - 20f, $"WELCOME TO\n{To}", true);
+
+        // A board before each village
+        foreach (var v in S.villages)
+        {
+            float z = Mathf.Max(60f, v.z - 90f);
+            int km = Mathf.Max(1, Mathf.RoundToInt((v.z - z) / S.MetresPerKm));
+            Sign(holder, m, z, $"{v.name.ToUpperInvariant()}  {km} km", true);
+        }
+
+        // Yellow warnings 45 m before each speed breaker, and one before the bridge
+        foreach (float z in S.speedBreakers)
+            if (!(HasBridge && z > BridgeFrom - 10f && z < BridgeTo + 10f)) Sign(holder, m, z - 45f, "SPEED\nBREAKER", false);
+        if (HasBridge) Sign(holder, m, BridgeFrom - 50f, "BRIDGE\nAHEAD", false);
+    }
+
+    static void Sign(Transform parent, Mats m, float z, string text, bool green)
+    {
+        int i = IndexForZ(z);
+        var t = pts[Mathf.Min(i + 1, pts.Length - 1)] - pts[i]; t.y = 0f;
+        float w = green ? 3.4f : 1.6f, h = green ? 1.3f : 1.1f;
+        var sign = new GameObject("Sign_" + text.Replace("\n", " ")).transform;
+        sign.SetParent(parent, false);
+        sign.SetPositionAndRotation(Pt(i, -ShoulderOuter - 2.0f, -0.3f), Quaternion.LookRotation(t));
+        float cy = 2.4f + h * 0.5f;
+        foreach (float x in new[] { -w * 0.5f + 0.25f, w * 0.5f - 0.25f })
+            Day1Setup.Part(PrimitiveType.Cylinder, "Post", sign, new Vector3(x, 1.4f, 0.08f), new Vector3(0.1f, 1.4f, 0.1f), m.post);
+        Day1Setup.Part(PrimitiveType.Cube, "Board", sign, new Vector3(0f, cy, 0f), new Vector3(w, h, 0.06f), green ? m.signGreen : m.signYellow);
+        MakeText(sign, text, green ? 0.38f : 0.28f, green ? Color.white : Color.black, new Vector3(0f, cy, -0.05f));
+    }
+
+    // ------------------------------------------------------------------ terrain
+
+    static float Hash(float a, float b) => Mathf.Abs(Mathf.Sin(a * 12.9898f + b * 78.233f) * 43758.5453f) % 1f;
+
+    static float Hill(float x, float z)
+    {
+        float sd = S.terrainSeed;
+        float h = 8f + 6f * Mathf.PerlinNoise(x * 0.0035f + 11.3f + sd, z * 0.0035f + 7.1f + sd) + 1.5f * Mathf.PerlinNoise(x * 0.02f + sd, z * 0.02f);
+        float d = Mathf.Abs(x - RoadX(Mathf.Clamp(z, 0f, S.gameLength)));
+        h += Mathf.SmoothStep(0f, 1f, (d - 120f) / 300f) * 28f * Mathf.PerlinNoise(x * 0.003f + 50f + sd, z * 0.003f + 20f + sd);
+        return h;
+    }
+
+    static float RiverMask(float x, float z)
+    {
+        if (!HasBridge) return 0f;
+        float dz = Mathf.Abs(z - RiverCentre(x));
+        return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18f, 45f, dz));
+    }
+
+    static void BuildTerrain(Transform parent, Mats m)
+    {
+        int res = HeightRes;
+        var size = TerrainSize;
+        float cx = size.x / (res - 1), cz = size.z / (res - 1);
+        var dist = new float[res * res];
+        var roadH = new float[res * res];
+        for (int i = 0; i < dist.Length; i++) dist[i] = 1e9f;
+
+        const float R = 36f;
+        foreach (var p in pts)
+        {
+            int x0 = Mathf.Max(0, Mathf.FloorToInt((p.x - R - TerrainOrigin.x) / cx));
+            int x1 = Mathf.Min(res - 1, Mathf.CeilToInt((p.x + R - TerrainOrigin.x) / cx));
+            int z0 = Mathf.Max(0, Mathf.FloorToInt((p.z - R - TerrainOrigin.z) / cz));
+            int z1 = Mathf.Min(res - 1, Mathf.CeilToInt((p.z + R - TerrainOrigin.z) / cz));
+            for (int zi = z0; zi <= z1; zi++)
+                for (int xi = x0; xi <= x1; xi++)
+                {
+                    float dx = TerrainOrigin.x + xi * cx - p.x, dz = TerrainOrigin.z + zi * cz - p.z;
+                    float d = Mathf.Sqrt(dx * dx + dz * dz);
+                    int idx = zi * res + xi;
+                    if (d < dist[idx]) { dist[idx] = d; roadH[idx] = p.y; }
+                }
+        }
+
+        float bedY = HasBridge ? RoadY(S.bridgeCentre) - 8.5f : 0f;
+        var heights = new float[res, res];
+        for (int zi = 0; zi < res; zi++)
+            for (int xi = 0; xi < res; xi++)
+            {
+                float wx = TerrainOrigin.x + xi * cx, wz = TerrainOrigin.z + zi * cz;
+                float h = Hill(wx, wz);
+                float river = RiverMask(wx, wz);
+                if (river > 0f)
+                {
+                    float bed = bedY + Mathf.PerlinNoise(wx * 0.05f, wz * 0.05f) * 0.6f;
+                    h = Mathf.Lerp(h, bed, river);
+                }
+
+                int idx = zi * res + xi;
+                float d = dist[idx];
+                if (d < R)
+                {
+                    float w = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(7f, 34f, d))) * (1f - river);
+                    h = Mathf.Lerp(h, roadH[idx] - 0.25f, w);
+                }
+                heights[zi, xi] = Mathf.Clamp01(h / size.y);
+            }
+
+        var td = new TerrainData { heightmapResolution = res, alphamapResolution = AlphaRes, size = size };
+        td.SetHeights(0, 0, heights);
+        td.terrainLayers = m.layers;
+
+        var alpha = new float[AlphaRes, AlphaRes, 3];
+        for (int zi = 0; zi < AlphaRes; zi++)
+            for (int xi = 0; xi < AlphaRes; xi++)
+            {
+                float wx = TerrainOrigin.x + xi / (AlphaRes - 1f) * size.x;
+                float wz = TerrainOrigin.z + zi / (AlphaRes - 1f) * size.z;
+                float warp = (Mathf.PerlinNoise(wx * 0.01f, wz * 0.01f) - 0.5f) * 1.2f;
+                float r = Hash(Mathf.Floor(wx / 75f + warp), Mathf.Floor(wz / 55f + warp));
+                var w3 = r < 0.5f ? new Vector3(1, 0, 0) : r < 0.8f ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1);
+
+                int hi = Mathf.Min(res - 1, Mathf.RoundToInt(xi / (AlphaRes - 1f) * (res - 1)));
+                int hj = Mathf.Min(res - 1, Mathf.RoundToInt(zi / (AlphaRes - 1f) * (res - 1)));
+                float verge = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(8f, 15f, dist[hj * res + hi]));
+                float soil = Mathf.Max(verge, RiverMask(wx, wz) > 0.3f ? 1f : 0f);
+                w3 = Vector3.Lerp(w3, new Vector3(0, 0, 1), soil);
+                alpha[zi, xi, 0] = w3.x; alpha[zi, xi, 1] = w3.y; alpha[zi, xi, 2] = w3.z;
+            }
+        td.SetAlphamaps(0, 0, alpha);
+
+        PlantTrees(td, dist, res, m);
+
+        AssetDatabase.CreateAsset(td, $"{MeshDir}/Terrain_{S.id}.asset");
+        var tgo = Terrain.CreateTerrainGameObject(td);
+        tgo.name = "Terrain";
+        tgo.transform.SetParent(parent, false);
+        tgo.transform.position = TerrainOrigin;
+        var terrain = tgo.GetComponent<Terrain>();
+        terrain.heightmapPixelError = 12f;
+        terrain.basemapDistance = 150f;
+        terrain.treeDistance = 220f;
+        terrain.treeBillboardDistance = 120f;
+        terrain.shadowCastingMode = ShadowCastingMode.Off;
+    }
+
+    // ------------------------------------------------------------------ trees
+
+    static void PlantTrees(TerrainData td, float[] dist, int res, Mats m)
+    {
+        var round = MakeTreePrefab("Tree_Round", m, 2.2f, 2.6f, 5.0f, false);
+        var tall = MakeTreePrefab("Tree_Tall", m, 1.5f, 4.5f, 8.5f, true);
+        td.treePrototypes = new[]
+        {
+            new TreePrototype { prefab = round },
+            new TreePrototype { prefab = tall },
+        };
+
+        var size = TerrainSize;
+        var rnd = new System.Random(7 + S.terrainSeed);
+        var trees = new List<TreeInstance>();
+
+        void Add(float wx, float wz, int proto)
+        {
+            float nx = (wx - TerrainOrigin.x) / size.x, nz = (wz - TerrainOrigin.z) / size.z;
+            if (nx < 0.01f || nx > 0.99f || nz < 0.01f || nz > 0.99f) return;
+            float y = td.GetInterpolatedHeight(nx, nz) / size.y;
+            float s = 0.8f + (float)rnd.NextDouble() * 0.6f;
+            trees.Add(new TreeInstance
+            {
+                position = new Vector3(nx, y, nz),
+                prototypeIndex = proto,
+                widthScale = s,
+                heightScale = s * (0.9f + (float)rnd.NextDouble() * 0.3f),
+                rotation = (float)rnd.NextDouble() * Mathf.PI * 2f,
+                color = Color.white,
+                lightmapColor = Color.white,
+            });
+        }
+
+        for (int i = 20; i < pts.Length - 20; i += 11 + rnd.Next(0, 9))
+        {
+            if (HasBridge && pts[i].z > BridgeFrom - 40f && pts[i].z < BridgeTo + 40f) continue;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                if (rnd.NextDouble() > 0.55) continue;
+                var p = Pt(i, side * (ShoulderOuter + 4.5f + (float)rnd.NextDouble() * 3.5f), 0f);
+                Add(p.x, p.z, rnd.NextDouble() < 0.7 ? 0 : 1);
+            }
+        }
+
+        int scatter = Mathf.RoundToInt(S.gameLength * 0.4f);
+        for (int k = 0; k < scatter; k++)
+        {
+            float wz = Random.Range(-60f, S.gameLength + 60f);
+            float wx = RoadX(Mathf.Clamp(wz, 0f, S.gameLength)) + Random.Range(-260f, 260f);
+            int hi = Mathf.Clamp(Mathf.RoundToInt((wx - TerrainOrigin.x) / size.x * (res - 1)), 0, res - 1);
+            int hj = Mathf.Clamp(Mathf.RoundToInt((wz - TerrainOrigin.z) / size.z * (res - 1)), 0, res - 1);
+            if (dist[hj * res + hi] < 14f || RiverMask(wx, wz) > 0.15f) continue;
+            bool grove = rnd.NextDouble() < 0.12;
+            int count = grove ? 6 : 1;
+            for (int g = 0; g < count; g++)
+                Add(wx + (float)(rnd.NextDouble() - 0.5) * 22f, wz + (float)(rnd.NextDouble() - 0.5) * 22f, rnd.NextDouble() < 0.6 ? 0 : 1);
+        }
+        td.SetTreeInstances(trees.ToArray(), true);
+    }
+
+    static GameObject MakeTreePrefab(string name, Mats m, float canopyRadius, float trunkHeight, float totalHeight, bool tall)
+    {
+        var tmb = new MB(1);
+        const int sides = 7;
+        float r0 = 0.28f, r1 = 0.18f;
+        for (int s = 0; s <= sides; s++)
+        {
+            float a = s / (float)sides * Mathf.PI * 2f;
+            tmb.v.Add(new Vector3(Mathf.Cos(a) * r0, 0f, Mathf.Sin(a) * r0)); tmb.uv.Add(new Vector2(s / (float)sides, 0f));
+            tmb.v.Add(new Vector3(Mathf.Cos(a) * r1, trunkHeight, Mathf.Sin(a) * r1)); tmb.uv.Add(new Vector2(s / (float)sides, 1f));
+        }
+        for (int s = 0; s < sides; s++)
+        {
+            int a0 = 2 * s, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
+            tmb.tris[0].AddRange(new[] { a0, b0, a1, b0, b1, a1 });
+        }
+        var trunkMesh = tmb.ToMesh(name + "_Trunk");
+
+        var cmb = new MB(1);
+        if (tall)
+        {
+            AddBlob(cmb, new Vector3(0f, trunkHeight + 1.2f, 0f), canopyRadius * 1.1f, 1);
+            AddBlob(cmb, new Vector3(0f, trunkHeight + 3.0f, 0f), canopyRadius * 0.9f, 2);
+            AddBlob(cmb, new Vector3(0f, totalHeight - 0.8f, 0f), canopyRadius * 0.6f, 3);
+        }
+        else
+        {
+            AddBlob(cmb, new Vector3(0f, trunkHeight + 1.2f, 0f), canopyRadius, 1);
+            AddBlob(cmb, new Vector3(canopyRadius * 0.6f, trunkHeight + 0.8f, 0.3f), canopyRadius * 0.7f, 2);
+            AddBlob(cmb, new Vector3(-canopyRadius * 0.5f, trunkHeight + 1.0f, -0.4f), canopyRadius * 0.75f, 3);
+        }
+        var canopyMesh = cmb.ToMesh(name + "_Canopy");
+
+        var go = new GameObject(name);
+        MeshObject("Trunk", go.transform, trunkMesh, new[] { m.trunk }, false);
+        MeshObject("Canopy", go.transform, canopyMesh, new[] { tall ? m.leaves2 : m.leaves }, false);
+        // Terrain trees need their renderers under a LODGroup (or on the root), otherwise Unity skips the tree
+        var lodGroup = go.AddComponent<LODGroup>();
+        lodGroup.fadeMode = LODFadeMode.None;
+        lodGroup.SetLODs(new[] { new LOD(0.01f, go.GetComponentsInChildren<Renderer>()) });
+        lodGroup.RecalculateBounds();
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{PropDir}/{P}{name}.prefab");
+        Object.DestroyImmediate(go);
+        return prefab;
+    }
+
+    static void AddBlob(MB mb, Vector3 centre, float radius, int seed)
+    {
+        float t = (1f + Mathf.Sqrt(5f)) / 2f;
+        var v = new[]
+        {
+            new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0),
+            new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t),
+            new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1),
+        };
+        var f = new[]
+        {
+            0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+            3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1,
+        };
+        Vector3 Place(Vector3 d)
+        {
+            d.Normalize();
+            float j = 0.85f + 0.3f * Mathf.PerlinNoise(d.x * 2.3f + d.z * 1.7f + seed * 3.1f + 5f, d.y * 2.9f + d.z * 1.1f + seed * 1.7f + 5f);
+            return centre + new Vector3(d.x, d.y * 0.8f, d.z) * radius * j;
+        }
+        void Tri(Vector3 a, Vector3 b, Vector3 c)
+        {
+            int s = mb.v.Count;
+            mb.v.Add(Place(a)); mb.v.Add(Place(b)); mb.v.Add(Place(c));
+            mb.uv.Add(Vector2.zero); mb.uv.Add(Vector2.right); mb.uv.Add(Vector2.up);
+            mb.tris[0].Add(s); mb.tris[0].Add(s + 1); mb.tris[0].Add(s + 2);
+        }
+        for (int i = 0; i < f.Length; i += 3)
+        {
+            var a = v[f[i]].normalized; var b = v[f[i + 1]].normalized; var c = v[f[i + 2]].normalized;
+            var ab = (a + b) * 0.5f; var bc = (b + c) * 0.5f; var ca = (c + a) * 0.5f;
+            Tri(a, ab, ca); Tri(ab, b, bc); Tri(ca, bc, c); Tri(ab, bc, ca);
+        }
+    }
+}

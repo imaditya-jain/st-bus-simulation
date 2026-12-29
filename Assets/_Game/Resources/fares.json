@@ -1,0 +1,13 @@
+{
+  "stageKm": 6,
+  "childFactor": 0.5,
+  "services": [
+    { "id": "ordinary",          "name": "Ordinary (Lalpari)",              "ratePerStage": 11.40, "correction": 1.0 },
+    { "id": "hirkani",           "name": "Semi-luxury (Hirkani)",           "ratePerStage": 13.65, "correction": 1.0 },
+    { "id": "shivshahi",         "name": "Shivshahi AC seater",             "ratePerStage": 14.20, "correction": 1.0 },
+    { "id": "shivshahi_sleeper", "name": "Shivshahi AC sleeper",            "ratePerStage": 15.35, "correction": 1.0 },
+    { "id": "shivai",           "name": "Shivai electric AC (rate = Shivshahi, check MSRTC)", "ratePerStage": 14.20, "correction": 1.0 },
+    { "id": "shayanyaan",        "name": "Ordinary sleeper (Shayanyaan)",   "ratePerStage": 16.75, "correction": 1.0 },
+    { "id": "shivneri",          "name": "Shivneri AC seater",              "ratePerStage": 21.25, "correction": 1.0 }
+  ]
+}

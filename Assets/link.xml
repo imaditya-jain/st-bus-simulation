@@ -1,0 +1,29 @@
+<linker>
+  <!-- GameSettings changes the URP asset through reflection; keep those members in release builds -->
+  <assembly fullname="Unity.RenderPipelines.Universal.Runtime">
+    <type fullname="UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset" preserve="all"/>
+  </assembly>
+  <!-- Passengers and props are built at runtime with GameObject.CreatePrimitive, which adds these colliders.
+       No scene references them, so without this the phone build strips them ("class CapsuleCollider doesn't exist"). -->
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+    <type fullname="UnityEngine.BoxCollider" preserve="all"/>
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+  </assembly>
+  <!-- The terrain tiles are made at run time (WorldStreamer / TileBuilder): no built scene contains a Terrain, so without this
+       the phone build strips the terrain physics module and the bus falls through the ground as soon as it leaves the road. -->
+  <assembly fullname="UnityEngine.TerrainPhysicsModule">
+    <type fullname="UnityEngine.TerrainCollider" preserve="all"/>
+  </assembly>
+  <assembly fullname="UnityEngine.TerrainModule">
+    <type fullname="UnityEngine.Terrain" preserve="all"/>
+    <type fullname="UnityEngine.TerrainData" preserve="all"/>
+  </assembly>
+  <!-- also made only at run time: audio filters (engine tone, stand loudspeakers), LOD groups, lights -->
+  <assembly fullname="UnityEngine.AudioModule">
+    <type fullname="UnityEngine.AudioLowPassFilter" preserve="all"/>
+    <type fullname="UnityEngine.AudioHighPassFilter" preserve="all"/>
+    <type fullname="UnityEngine.AudioEchoFilter" preserve="all"/>
+  </assembly>
+</linker>
