@@ -288,9 +288,9 @@ public class Interchange : MonoBehaviour
 
     static Material Mat(Color c, float smooth)
     {
-        var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        var m = new Material(Gfx.LitShader);
         m.SetColor("_BaseColor", c);
         if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
-        return m;
+        return Gfx.Made(m, "plaster");
     }
 }

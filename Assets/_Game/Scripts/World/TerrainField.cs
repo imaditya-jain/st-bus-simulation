@@ -195,6 +195,15 @@ public class TerrainField
     public int RiverCount => rivers.Length;
     public float RiverWaterY(int i) => rivers[i].waterY;
 
+    /// <summary>From the river's middle to where its bank rises out of the water (metres): the bank is a SmoothStep from the
+    /// bed up to the land (Height), this is that curve turned round.</summary>
+    public float RiverShore(int i)
+    {
+        var rv = rivers[i];
+        float share = Mathf.Clamp01((rv.waterY - rv.bed) / Mathf.Max(0.1f, rv.depth));
+        return Mathf.Lerp(rv.halfW * rv.inner, rv.halfW + rv.bank, 0.5f - Mathf.Sin(Mathf.Asin(1f - 2f * share) / 3f));
+    }
+
     static float SmoothStep(float a, float b, float x) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, x));
 
     // ------------------------------------------------------------------ nearest road point

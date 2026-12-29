@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// The settings screen, 2027 style: a tab rail on the left (Display, Driving, Sound, Account) and, for the chosen tab,
+/// The settings screen, 2027 style: a tab rail on the left (Display, Effects, Driving, Sound, Account) and, for the chosen tab,
 /// one card per setting with a short explanation, a toggle switch for on / off settings and a segmented pill for choices.
 /// Used by the main menu and the pause menu: Show(parent, onClose, allowReset).
 /// </summary>
@@ -33,6 +33,7 @@ public static class SettingsPanel
         var tabs = new List<(string name, string icon, Action<Transform> build)>
         {
             ("DISPLAY", Ic.Eye, Display),
+            ("EFFECTS", Ic.Lights, Effects),
             ("DRIVING", Ic.Bus, Driving),
             ("SOUND", Ic.Voice, Sound),
             ("ACCOUNT", Ic.Wallet, t => Account(t, allowReset)),
@@ -73,7 +74,7 @@ public static class SettingsPanel
     {
         // the player's own settings, kept exactly as chosen (nothing lowers them behind the player's back)
         string last = PlayerPrefs.GetString("perf_last", "");
-        Choice(c, "Graphics", last.Length > 0 ? $"Your last drive: {last}. Lower runs faster" : "High: soft shadows, glow, more trees. Ultra: everything at full, for the fastest phones", GameSettings.PresetNames,
+        Choice(c, "Graphics", last.Length > 0 ? $"Your last drive: {last}. Lower runs faster" : "High: soft shadows, glow, reflections, sun rays. Ultra: everything at full, for the fastest phones", GameSettings.PresetNames,
             () => (int)GameSettings.Graphics, i => { GameSettings.SetGraphics((GameSettings.Preset)i); GameSettings.Save(); });
         var fps = new List<int>();
         foreach (var f in GameSettings.FpsOptions) if (DisplayRate.Supports(f)) fps.Add(f);
@@ -91,6 +92,28 @@ public static class SettingsPanel
         Toggle(c, "Live mirrors", "Real rear-view mirrors in the driver's view", () => GameSettings.Mirrors, v => { GameSettings.Mirrors = v; GameSettings.Save(); });
         Toggle(c, "Show FPS", "A small frame-rate readout at the top", () => GameSettings.ShowFps, v => { GameSettings.ShowFps = v; GameSettings.Save(); });
     }
+
+    /// <summary>Every graphics effect on its own: Auto follows the Graphics choice on DISPLAY, Off and On are the player's.</summary>
+    static void Effects(Transform c)
+    {
+        cardHeight = 68f;                                   // ten cards on the page
+        c.GetComponent<VerticalLayoutGroup>().spacing = 8f;
+        void Fx(GameSettings.Effect e, string title, string help) =>
+            Choice(c, title, help, GameSettings.EffectChoices, () => GameSettings.Effects[(int)e], i => { GameSettings.SetEffect(e, i); GameSettings.Save(); });
+        Fx(GameSettings.Effect.Reflections, "Reflections", "Wet roads and rivers mirror the lamps, vehicles and buildings");
+        Fx(GameSettings.Effect.Fog, "Fog and sun rays", "Morning mist, god rays from a low sun, haze that glows towards it");
+        Fx(GameSettings.Effect.Glow, "Glow", "Lamps, signs and the low sun glow");
+        Fx(GameSettings.Effect.Shadows, "Soft shadows", "Off: shadows with hard edges, which run faster");
+        Fx(GameSettings.Effect.Grading, "Colour grading", "The picture's colours follow the hour and the weather");
+        Fx(GameSettings.Effect.Particles, "Particles", "Dust, tyre spray, exhaust smoke, sparks, leaves");
+        Fx(GameSettings.Effect.Detail, "Ground and road detail", "Raised soil, stones, road studs, no two trees the same green");
+        Fx(GameSettings.Effect.MotionBlur, "Motion blur", "The road rushes past in a blur at speed. Your bus stays sharp");
+        Fx(GameSettings.Effect.Wind, "Wind", "Trees, crops and grass move in the wind, harder in a storm");
+        Fx(GameSettings.Effect.DepthOfField, "Depth of field", "The far land goes soft, as in a film. The bus and the road stay sharp");
+        cardHeight = 96f;
+    }
+
+    static float cardHeight = 96f;
 
     static void Driving(Transform c)
     {
@@ -154,7 +177,7 @@ public static class SettingsPanel
     static Transform Card(Transform parent, string title, string help)
     {
         var card = UiKit.Img(parent, "Card_" + title, UiKit.Rounded, CardBg, Vector2.zero, Vector2.zero, Vector2.zero);
-        var le = card.gameObject.AddComponent<LayoutElement>(); le.preferredHeight = 96f; le.flexibleWidth = 1f;
+        var le = card.gameObject.AddComponent<LayoutElement>(); le.preferredHeight = cardHeight; le.flexibleWidth = 1f;
         var t = UiKit.Label(card.transform, title, 30, TextAnchor.LowerLeft, Color.white, -1f, true); UiKit.Place(t.rectTransform, 0.03f, 0.5f, 0.5f, 0.94f);
         var h = UiKit.Label(card.transform, help, 20, TextAnchor.UpperLeft, UiKit.Muted); UiKit.Place(h.rectTransform, 0.03f, 0.06f, 0.5f, 0.5f);
         h.resizeTextForBestFit = true; h.resizeTextMinSize = 14; h.resizeTextMaxSize = 20;

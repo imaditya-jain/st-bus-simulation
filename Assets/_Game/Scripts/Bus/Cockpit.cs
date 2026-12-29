@@ -123,11 +123,11 @@ public class Cockpit : MonoBehaviour
 
     static Material Lit(string name, Color c, float smooth, float metal = 0f)
     {
-        var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
+        var m = new Material(Gfx.LitShader) { name = name };
         m.SetColor("_BaseColor", c);
         m.SetFloat("_Smoothness", smooth);
         m.SetFloat("_Metallic", metal);
-        return m;
+        return Gfx.Made(m, metal > 0.5f ? "metal" : "rubber", 0.35f);
     }
 
     /// <summary>A fine moulded-plastic grain as a normal map (the dashboard's texture under the light).</summary>

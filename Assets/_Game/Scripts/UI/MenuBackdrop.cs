@@ -74,6 +74,8 @@ public class MenuBackdrop : MonoBehaviour
         foreach (var r in accentRenderers) Tint(r, option.accent);
         BusSkin.Apply(bus, option);      // AC coach / sleeper looks, the roof AC unit, the roof carrier
         if (!string.IsNullOrEmpty(toCity)) DestBoard.Apply(bus, toCity);
+        var parts = GfxDirector.Instance != null ? GfxDirector.Instance.GetComponent<BusDetail>() : null;
+        if (parts != null) parts.Refit();
     }
 
     static void Tint(Renderer r, Color c)

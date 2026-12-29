@@ -34,6 +34,10 @@ Everything is plain Unity C# in `Assets/_Game/Scripts`; scenes are built by one-
 - `TerrainField`: the ground as a function of position (the same in the editor and the game); `MeshKit` / `RoadGeo`: mesh building.
 - Editor: `RoadBuilder` (cross-section, placement, materials), `VegetationFactory` (tree species with LODs, crops), `CityBuilder` (real buildings, chowks and signals, metro, flyovers, landmarks), `StandBuilder` (stands, stops, vendor carts).
 
+## Graphics (`Scripts/Gfx`)
+- `GfxDirector` adds the effects to every scene as it loads; `Gfx` holds what they share. See `docs/DAY18.md` for each effect, its script and its shader (`Assets/_Game/Shaders/ST*`).
+- `Editor/GfxSetup` with `Editor/GfxMaterials.json`: which shader and maps each material gets (menu 23, and before every build).
+
 ## Depot (`Scripts/Core/FleetSystem.cs`, `Scripts/UI/DepotUI.cs`)
 Staff (drivers, conductors), extra buses, the timetable and the report book are saved with the progress; `FleetTicker` runs crew trips in real time (a tenth of the real journey), also catching up after the game was closed.
 

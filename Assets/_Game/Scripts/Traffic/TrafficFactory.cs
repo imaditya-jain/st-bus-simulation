@@ -285,11 +285,11 @@ public class TrafficFactory : MonoBehaviour
 
     Material Mk(Color c, float smooth)
     {
-        var m = baseMaterial != null ? new Material(baseMaterial) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        var m = baseMaterial != null ? new Material(baseMaterial) : new Material(Gfx.LitShader);
         SetBase(m, c);
         if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
         if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smooth);
-        return m;
+        return Gfx.Made(m, "paint", 1f, 1f, 0.5f);
     }
 
     /// <summary>An 8x1 texture, one flat colour per cell, no blending between cells.</summary>
@@ -349,10 +349,11 @@ public class TrafficFactory : MonoBehaviour
         var go = new GameObject("Vehicle_" + kind);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var mr = go.AddComponent<MeshRenderer>();
-        var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        var m = new Material(Gfx.LitShader);
         m.SetTexture("_BaseMap", VehicleKit.Palette(body, accent, cargo));
         m.EnableKeyword("_EMISSION"); m.SetTexture("_EmissionMap", VehicleKit.EmissionPalette()); m.SetColor("_EmissionColor", Color.black);
-        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.45f);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.6f);
+        Gfx.Made(m, "paint", 1f, 1f, 0.5f);
         var g = Glass();
         mr.sharedMaterials = VehicleKit.HasGlass(mesh) && g != null ? new[] { m, g } : new[] { m };
         var box = go.AddComponent<BoxCollider>(); box.center = mesh.bounds.center; box.size = mesh.bounds.size;

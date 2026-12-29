@@ -930,6 +930,7 @@ public static class RoadBuilder
         var pavers = PH("concrete_pavers") ?? PH("brick_pavement_02");
         a.footpath = pavers != null ? WithNormal(Day1Setup.Mat("Footpath_Pavers", Color.white, 0.08f, 0f, pavers), pavers, 0.7f) : a.bridgeConcrete;
         a.boardCells = boardUv.ToArray();
+        GfxSetup.Apply();                                           // masks, wet roads and river water on the materials written above
         return a;
     }
 
@@ -962,7 +963,8 @@ public static class RoadBuilder
         var l = AssetDatabase.LoadAssetAtPath<TerrainLayer>(path);
         if (l == null) { l = new TerrainLayer(); AssetDatabase.CreateAsset(l, path); }
         l.diffuseTexture = tex; l.normalMapTexture = NormalFor(tex); l.tileSize = new Vector2(tile, tile); l.smoothness = 0f; l.metallic = 0f;
-        l.normalScale = 0.8f;
+        // dry_ground_01's normal map was made the other way up (its cracks stood out like ribs): turned over
+        l.normalScale = tex != null && tex.name.StartsWith("dry_ground_01") ? -0.8f : 0.8f;
         EditorUtility.SetDirty(l);
         return l;
     }

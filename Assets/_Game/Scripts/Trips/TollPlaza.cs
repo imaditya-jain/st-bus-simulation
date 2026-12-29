@@ -277,11 +277,11 @@ public class TollPlaza : MonoBehaviour
 
     static Material Mat(Color c, float smooth, float metal, bool glow = false)
     {
-        var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        var m = new Material(Gfx.LitShader);
         m.SetColor("_BaseColor", c);
         if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
         if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
         if (glow) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * 1.6f); }
-        return m;
+        return Gfx.Made(m, metal > 0.4f ? "metal" : "paint");
     }
 }

@@ -44,5 +44,5 @@ See `docs/RELEASE.md`: menus **18** (check), **19** (signed AAB), **19b** (signe
 
 ## More
 - `docs/ARCHITECTURE.md`: what each script does.
-- `docs/DAY1.md` ... `docs/DAY7.md`: what each day built and how to check it.
+- `docs/DAY1.md` ... `docs/DAY18.md` (18: the graphics upgrade): what each day built and how to check it.
 # st-bus-simulation

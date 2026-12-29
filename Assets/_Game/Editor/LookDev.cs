@@ -23,7 +23,16 @@ public static class LookDev
         var p = AssetDatabase.LoadAssetAtPath<VolumeProfile>(Profile);
         if (p == null) { Debug.LogError("LOOKDEV: no " + Profile); return; }
 
-        T Get<T>() where T : VolumeComponent { if (!p.TryGet<T>(out var c)) c = p.Add<T>(true); c.active = true; return c; }
+        // a component added by code is not saved unless it is put into the profile's own file: split toning and the shadow and
+        // highlight tints had been set here but were missing every time the project was opened again
+        p.components.RemoveAll(c => c == null);
+        T Get<T>() where T : VolumeComponent
+        {
+            if (!p.TryGet<T>(out var c)) c = p.Add<T>(true);
+            if (!EditorUtility.IsPersistent(c)) { c.name = typeof(T).Name; c.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy; AssetDatabase.AddObjectToAsset(c, p); }
+            c.active = true;
+            return c;
+        }
 
         var tm = Get<Tonemapping>();
         tm.mode.Override(TonemappingMode.ACES);

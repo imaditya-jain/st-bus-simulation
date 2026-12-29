@@ -50,14 +50,15 @@ public static class HumanBuilder
     {
         if (material != null) return material;
         if (palette == null) BuildPalette();
-        material = template != null ? new Material(template) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        material = template != null ? new Material(template) : new Material(Gfx.LitShader);
         material.name = "Humans";
         if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", palette);
         if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", palette);
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
         if (material.HasProperty("_Color")) material.SetColor("_Color", Color.white);
-        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.15f);
-        return material;
+        if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.22f);
+        if (material.HasProperty("_Coat")) { material.SetFloat("_Coat", 0f); material.SetFloat("_Dust", 0f); material.SetFloat("_Metallic", 0f); }
+        return Gfx.Made(material, "cloth");
     }
 
     // bones

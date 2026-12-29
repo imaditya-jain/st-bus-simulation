@@ -32,7 +32,7 @@ public class DayNight : MonoBehaviour
     static readonly Color[] HorizonAmbient = { C(0.048f, 0.055f, 0.085f), C(0.16f, 0.13f, 0.21f), C(0.62f, 0.38f, 0.26f), C(0.66f, 0.56f, 0.44f), C(0.60f, 0.62f, 0.62f) };
     static readonly Color[] GroundAmbient = { C(0.030f, 0.030f, 0.036f), C(0.05f, 0.045f, 0.06f), C(0.20f, 0.14f, 0.10f), C(0.28f, 0.24f, 0.18f), C(0.34f, 0.30f, 0.23f) };
     static readonly Color[] FogColour = { C(0.025f, 0.032f, 0.06f), C(0.16f, 0.17f, 0.30f), C(0.85f, 0.52f, 0.34f), C(0.84f, 0.74f, 0.62f), C(0.76f, 0.83f, 0.90f) };
-    static readonly Color[] SunColour = { C(1f, 0.35f, 0.15f), C(1f, 0.38f, 0.16f), C(1f, 0.50f, 0.24f), C(1f, 0.76f, 0.52f), C(1f, 0.96f, 0.90f) };
+    static readonly Color[] SunColour = { C(1f, 0.35f, 0.15f), C(1f, 0.38f, 0.16f), C(1f, 0.50f, 0.24f), C(1f, 0.73f, 0.46f), C(1f, 0.96f, 0.90f) };
     static readonly float[] SkyExposure = { 0.03f, 0.22f, 0.75f, 1.1f, 1.3f };
     // the sky dome (STBus/Sky): zenith, horizon away from the sun, horizon towards the sun, below the horizon, clouds
     static readonly Color[] Zenith = { C(0.006f, 0.010f, 0.030f), C(0.030f, 0.050f, 0.150f), C(0.11f, 0.19f, 0.40f), C(0.19f, 0.37f, 0.69f), C(0.16f, 0.39f, 0.82f) };
@@ -92,7 +92,8 @@ public class DayNight : MonoBehaviour
         moonGo.transform.SetParent(transform, false);
         moon = moonGo.AddComponent<Light>();
         moon.type = LightType.Directional;
-        moon.color = new Color(0.55f, 0.65f, 1f);
+        // (in Linear colour the same tint is far stronger: a paler moon)
+        moon.color = QualitySettings.activeColorSpace == ColorSpace.Linear ? new Color(0.76f, 0.83f, 1f) : new Color(0.55f, 0.65f, 1f);
         moon.shadows = LightShadows.None;
         moon.intensity = 0f;
 
@@ -238,7 +239,7 @@ public class DayNight : MonoBehaviour
         if (sun != null)
         {
             sun.transform.rotation = Quaternion.LookRotation(-toSun, Vector3.up);
-            float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-1f, 22f, el));
+            float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-1.5f, 16f, el));      // the golden hour's sun is low but strong
             // an HDR sun for the filmic (ACES) grade: strong direct light against a cooler sky fill gives the deep, soft
             // shadows of the open-world games instead of the flat, evenly lit look the old 1.25 had
             sun.intensity = 2.05f * up * (1f - 0.6f * rain) * (1f - 0.93f * Shade);
@@ -246,7 +247,7 @@ public class DayNight : MonoBehaviour
             // the shadows fade out as the sun goes down and as the rain thickens (they had switched off at once: a pop at
             // sunset and when a shower set in), and come back as gently
             if (baseShadowStrength < 0f) baseShadowStrength = Mathf.Max(0.5f, sun.shadowStrength);
-            float shadowFade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 7f, el)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 0.85f, rain)));
+            float shadowFade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 4f, el)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 0.85f, rain)));
             sun.shadowStrength = baseShadowStrength * shadowFade;
             sun.shadows = shadowFade > 0.02f ? GameSettings.SunShadows : LightShadows.None;
             sun.enabled = up > 0.01f;

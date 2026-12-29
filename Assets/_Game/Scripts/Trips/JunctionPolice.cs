@@ -106,9 +106,9 @@ public class JunctionPolice : MonoBehaviour
 
     static Material Mat(Color c)
     {
-        var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        var m = new Material(Gfx.LitShader);
         m.SetColor("_BaseColor", c);
         if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.3f);
-        return m;
+        return Gfx.Made(m, "paint");
     }
 }

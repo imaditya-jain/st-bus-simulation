@@ -63,3 +63,4 @@ Every third-party asset used in the game is listed here (name, author, source UR
 Sounds: cut into loops and one-shots by tools/make_sounds.py from the sources in tools/sounds.json (Freesound high-quality previews; Wikimedia Commons original).
 
 - Poly Haven "Plastered Wall" (plastered_wall, CC0, https://polyhaven.com/a/plastered_wall): its light and shade baked into the town wall pictures by tools/weather_walls.py (2026-12-17).
+- Poly Haven (CC0, https://polyhaven.com): six HDRI skies that light the world (tools/fetch_hdri.py) and the mask maps of the road, land and bark textures (tools/fetch_pbr.py). The surface maps in Resources/Gfx are made by the project's own tools.

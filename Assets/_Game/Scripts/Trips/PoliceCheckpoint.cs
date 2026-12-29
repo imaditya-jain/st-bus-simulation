@@ -280,10 +280,10 @@ public class PoliceCheckpoint : MonoBehaviour
     {
         string key = ColorUtility.ToHtmlStringRGB(c) + glow;
         if (mats.TryGetValue(key, out var m) && m != null) return m;
-        m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        m = new Material(Gfx.LitShader);
         m.SetColor("_BaseColor", c);
         if (glow) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * 3f); }
-        mats[key] = m;
+        mats[key] = Gfx.Made(m, "paint");
         return m;
     }
 }

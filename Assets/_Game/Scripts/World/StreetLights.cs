@@ -34,6 +34,24 @@ public class StreetLightPool : MonoBehaviour
     readonly Light[] lights = new Light[RealLights];
     Mesh poolMesh; Material poolMat; GameObject poolGo;
     float timer;
+    static StreetLightPool instance;
+
+    /// <summary>The lamps nearest the camera, nearest first (xyz the head, w 1 near .. 0 at `far` metres), for the glow round
+    /// them in the air and the insects in their light. Returns how many it filled in.</summary>
+    public static int Near(Vector4[] into, float near, float far)
+    {
+        var cam = Camera.main;
+        if (instance == null || cam == null) return 0;
+        int n = Mathf.Min(into.Length, instance.candidates.Count);
+        for (int i = 0; i < n; i++)
+        {
+            var h = instance.candidates[i].head;
+            into[i] = new Vector4(h.x, h.y, h.z, Mathf.InverseLerp(far, near, Vector3.Distance(h, cam.transform.position)));
+        }
+        return n;
+    }
+
+    void Awake() { instance = this; }
 
     void Start()
     {
@@ -125,7 +143,7 @@ public class StreetLightPool : MonoBehaviour
         if (poolGo != null && !poolGo.activeSelf) poolGo.SetActive(true);
         // smooth hand-over between lamps
         // (30, was 55: a bus roof 3-4 m under a lamp had burnt white; the street's own glow is the pool's)
-        foreach (var l in lights) if (l.enabled) l.intensity = Mathf.MoveTowards(l.intensity, 30f, 70f * Time.deltaTime);   // fade in after a hand-over
+        foreach (var l in lights) if (l.enabled) l.intensity = Mathf.MoveTowards(l.intensity, 30f * Gfx.Lamp, 70f * Gfx.Lamp * Time.deltaTime);   // fade in after a hand-over
         timer -= Time.deltaTime;
         if (timer > 0f) return;
         timer = 0.35f;

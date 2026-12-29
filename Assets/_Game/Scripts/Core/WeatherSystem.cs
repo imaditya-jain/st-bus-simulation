@@ -3,8 +3,8 @@ using UnityEngine;
 public enum WeatherKind { Clear = 0, Rain = 1, HeavyRain = 2 }
 
 /// <summary>
-/// Rain. The sky darkens (DayNight reads Intensity), fog closes in, the road turns wet and glossy, the bus has less grip,
-/// traffic slows down, and there is the sound of rain and now and then thunder. Rain streaks follow the camera.
+/// Rain. The sky darkens (DayNight reads Intensity), fog closes in, the road turns wet and glossy (WetWorld, which reads
+/// Intensity too), the bus has less grip, traffic slows down, and there is the sound of rain and now and then thunder. Rain streaks follow the camera.
 /// Chosen in the main menu; GameSession adds this component to the scene if it is not there yet.
 /// </summary>
 public class WeatherSystem : MonoBehaviour
@@ -29,36 +29,16 @@ public class WeatherSystem : MonoBehaviour
     Transform cam;
     BusController bus;
     BusAudio busAudio;
-    Material[] roadMats;
-    Color[] roadBase;
 
     void Awake() { Instance = this; }
     void OnDestroy() { if (Instance == this) Instance = null; }
 
     void Start()
     {
-        target = kind == WeatherKind.Clear ? 0f : kind == WeatherKind.Rain ? 0.55f : 1f;
-        intensity = target;                    // the trip starts in its weather, no build-up
+        Change(kind, true);                    // the trip starts in its weather, no build-up
         cam = Camera.main != null ? Camera.main.transform : null;
         bus = FindAnyObjectByType<BusController>();
         if (bus != null) busAudio = bus.GetComponent<BusAudio>();
-
-        // Road surfaces: private material copies, so the saved assets stay as they are
-        var mats = new System.Collections.Generic.List<Material>();
-        var bases = new System.Collections.Generic.List<Color>();
-        foreach (var r in FindObjectsByType<MeshRenderer>())
-        {
-            var shared = r.sharedMaterials;
-            for (int i = 0; i < shared.Length; i++)
-                if (shared[i] != null && (shared[i].name == "Road_Asphalt" || shared[i].name == "Road_Shoulder"))
-                {
-                    var inst = r.materials[i];
-                    mats.Add(inst);
-                    bases.Add(inst.HasProperty("_BaseColor") ? inst.GetColor("_BaseColor") : Color.white);
-                }
-        }
-        roadMats = mats.ToArray();
-        roadBase = bases.ToArray();
 
         rainAudio = gameObject.AddComponent<AudioSource>();
         rainAudio.clip = SoundBank.Get("rain_loop"); rainAudio.loop = true; rainAudio.spatialBlend = 0f; rainAudio.volume = 0f;
@@ -153,15 +133,6 @@ public class WeatherSystem : MonoBehaviour
         float cabin = busAudio != null ? Mathf.Lerp(1f, busAudio.cabinNoise, 0.7f) : 1f;
         rainAudio.volume = Mathf.Lerp(rainAudio.volume, 0.55f * intensity * cabin, 2f * Time.deltaTime);
 
-        // Wet road: darker and glossier
-        float wet = Mathf.SmoothStep(0f, 1f, intensity);
-        for (int i = 0; i < roadMats.Length; i++)
-        {
-            var m = roadMats[i];
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", Mathf.Lerp(0.1f, 0.8f, wet));
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.Lerp(roadBase[i], roadBase[i] * 0.6f, wet));
-        }
-
         // Less grip for the bus
         if (bus != null) bus.gripScale = Mathf.Lerp(1f, gripAtFullRain, intensity);
 
@@ -181,6 +152,14 @@ public class WeatherSystem : MonoBehaviour
             thunderAudio.pitch = Random.Range(0.85f, 1.1f);
             thunderAudio.PlayOneShot(SoundBank.Get("thunder"), 0.8f * cabin);
         }
+    }
+
+    /// <summary>Other weather, coming on over about ten seconds, or there at once.</summary>
+    public void Change(WeatherKind to, bool now)
+    {
+        kind = to;
+        target = to == WeatherKind.Clear ? 0f : to == WeatherKind.Rain ? 0.55f : 1f;
+        if (now) intensity = target;
     }
 
     /// <summary>Factor traffic applies to its cruising speed: 1 when dry.</summary>

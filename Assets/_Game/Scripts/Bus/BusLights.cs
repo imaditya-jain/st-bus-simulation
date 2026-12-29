@@ -64,6 +64,16 @@ public class BusLights : MonoBehaviour
     /// <summary>The beam is on (dipped or high).</summary>
     public bool On => on == true;
     public bool HighBeam => high && On;
+    /// <summary>Where the beam comes from and which way it shines (a little down), its cone's angle and its reach, for the
+    /// light it throws into mist and rain (VolumetricFog). False while the beam is off.</summary>
+    public bool Beam(out Vector3 at, out Vector3 dir, out float cone, out float reach)
+    {
+        at = default; dir = default; cone = 0f; reach = 0f;
+        if (beam == null || !On) return false;
+        var t = beam.transform;
+        at = t.position; dir = (Quaternion.AngleAxis(high ? 1.5f : 4.5f, t.right) * t.forward).normalized; cone = beam.spotAngle * 0.8f; reach = beam.range;
+        return true;
+    }
     /// <summary>Night lamps lit (beam or parking lamps).</summary>
     public bool LampsLit => lensesLit == true;
 
@@ -164,7 +174,7 @@ public class BusLights : MonoBehaviour
     void ApplyBeam()
     {
         if (beam == null) return;
-        beam.intensity = high ? BeamHigh : BeamDipped;
+        beam.intensity = (high ? BeamHigh : BeamDipped) * Gfx.Lamp * (Gfx.Lamp > 1f ? 1.6f : 1f);
         beam.range = high ? BeamHighRange : BeamDippedRange;
         beam.spotAngle = high ? BeamHighAngle : BeamDippedAngle;
         beam.innerSpotAngle = beam.spotAngle - 10f;
@@ -268,7 +278,7 @@ public class BusLights : MonoBehaviour
     {
         var t = transform;
         float far = high ? HighFar : DippedFar;
-        float k = high ? HighPool : DippedPool;
+        float k = (high ? HighPool : DippedPool) * Gfx.Lamp;         // (a display value: Unity turns it into light)
         var up = Vector3.up;
         int phase = poolFrame++ % 3;
         for (int j = 0; j < NZ; j++)

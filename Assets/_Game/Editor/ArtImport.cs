@@ -42,7 +42,31 @@ public class ArtImport : AssetPostprocessor
     {
         var ti = (TextureImporter)assetImporter;
         string p = assetPath.Replace('\\', '/');
-        if (p.StartsWith("Assets/_Game/Art/Signs/"))
+        string file = System.IO.Path.GetFileNameWithoutExtension(p);
+        if (p.StartsWith("Assets/_Game/Resources/Gfx/"))
+        {
+            // noise, rings, waves and ground heights are numbers, not colours: linear, tiling, not compressed (compression
+            // blocks would show as steps in the water and the raised ground); the particle sheets are pictures with alpha
+            bool numbers = file == "noise" || file == "ripple" || file == "water" || file.StartsWith("ground_height") || file.StartsWith("surface_");
+            ti.sRGBTexture = !numbers; ti.alphaIsTransparency = !numbers; ti.mipmapEnabled = true; ti.maxTextureSize = 512;
+            ti.wrapMode = numbers ? UnityEngine.TextureWrapMode.Repeat : UnityEngine.TextureWrapMode.Clamp;
+            ti.anisoLevel = numbers && file != "noise" ? 4 : 1;
+            ti.textureCompression = numbers ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
+        }
+        else if (p.StartsWith("Assets/_Game/Resources/Hdri/"))
+        {
+            // the skies that light the world (HdriLighting): small, round the horizon without a seam
+            ti.mipmapEnabled = true; ti.maxTextureSize = 512; ti.textureCompression = TextureImporterCompression.Uncompressed;
+            ti.wrapModeU = UnityEngine.TextureWrapMode.Repeat; ti.wrapModeV = UnityEngine.TextureWrapMode.Clamp;
+        }
+        else if (file.EndsWith("_mask") || file.EndsWith("_mask_1k"))
+        {
+            // material masks (metal R, ambient occlusion G, height B, smoothness A): numbers, so linear
+            ti.sRGBTexture = false; ti.mipmapEnabled = true; ti.alphaIsTransparency = false;
+            ti.anisoLevel = p.StartsWith("Assets/_Game/Art/Town/") ? 8 : 4; ti.maxTextureSize = p.StartsWith("Assets/_Game/Art/Town/") ? 2048 : 1024;
+            ti.wrapMode = file.StartsWith("town_atlas") ? UnityEngine.TextureWrapMode.Clamp : UnityEngine.TextureWrapMode.Repeat;
+        }
+        else if (p.StartsWith("Assets/_Game/Art/Signs/"))
         {
             ti.mipmapEnabled = true; ti.anisoLevel = 8; ti.wrapMode = UnityEngine.TextureWrapMode.Clamp; ti.maxTextureSize = 1024;
         }

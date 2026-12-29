@@ -38,13 +38,14 @@ public class CityStreetLights : MonoBehaviour
         }
         if (feet.Count == 0) yield break;
 
-        var urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        var urpLit = Gfx.LitShader;
         var unlit = Shader.Find("Universal Render Pipeline/Unlit");
         if (urpLit == null || unlit == null) yield break;
         armMat = new Material(urpLit) { name = "CityLamp_Bracket" };
         armMat.SetColor("_BaseColor", new Color(0.42f, 0.43f, 0.44f));
         if (armMat.HasProperty("_Metallic")) armMat.SetFloat("_Metallic", 0.6f);
         if (armMat.HasProperty("_Smoothness")) armMat.SetFloat("_Smoothness", 0.35f);
+        Gfx.Made(armMat, "metal");
         lensMat = new Material(unlit) { name = "CityLamp_Lens" };
         lensMat.SetColor("_BaseColor", LensOff);
 

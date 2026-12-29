@@ -3,32 +3,43 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 /// <summary>
-/// Colour grading follows the graphics preset: Low = off (fastest), Medium = grading and vignette,
-/// High = also bloom. Sits on the global post-processing Volume that the scene builders add.
+/// Colour grading and glow follow the graphics preset, or the player's own choice for each (Settings > EFFECTS):
+/// Low = off (fastest), Medium = grading and vignette, High = also bloom. Sits on the global post-processing Volume that
+/// the scene builders add; ColorGrade sets the colours themselves by the hour and the weather.
 /// </summary>
 [RequireComponent(typeof(Volume))]
 public class PostFxQuality : MonoBehaviour
 {
     Volume volume;
-    GameSettings.Preset applied = (GameSettings.Preset)(-1);
+    int applied = -1;                   // GameSettings.Version this was last set for
+    int cameras = -1;
 
     void Awake() { volume = GetComponent<Volume>(); }
 
     void Update()
     {
-        if (applied == GameSettings.Graphics) return;
-        applied = GameSettings.Graphics;
-        bool on = applied != GameSettings.Preset.Low;
+        // again when the player changes a setting, and when a camera has come or gone (a mirror, the reflections)
+        if (applied == GameSettings.Version && cameras == Camera.allCamerasCount) return;
+        applied = GameSettings.Version; cameras = Camera.allCamerasCount;
+        bool grade = GameSettings.Level(GameSettings.Effect.Grading) > 0, glow = GameSettings.Level(GameSettings.Effect.Glow) > 0;
+        bool on = grade || glow;
         volume.weight = on ? 1f : 0f;
+        var profile = volume.profile;                                           // this scene's own copy, the asset untouched
         // bloom (and the HDR buffers it wants) only on High: on a phone at 60 fps it is the costliest pass after the shadows
-        if (volume.profile != null && volume.profile.TryGet<Bloom>(out var bloom))
+        if (profile != null)
         {
-            bloom.active = applied >= GameSettings.Preset.High;
-            bloom.highQualityFiltering.Override(false);
-            bloom.downscale.Override(BloomDownscaleMode.Quarter);       // the glow from a quarter-size picture: a phone's cheap bloom
-            // the glow is for lamps (a lens's own light, ~2-5), not for a surface the headlights burn white a few metres
-            // ahead: unclamped, a car's tail or the people at the stand (100+) had spread a white haze over the view
-            bloom.clamp.Override(6f);
+            // glow without grading: the picture's colours as they are drawn
+            foreach (var c in profile.components) if (c != null && !(c is Bloom)) c.active = grade;
+            if (profile.TryGet<Bloom>(out var bloom))
+            {
+                bloom.active = glow;
+                bool full = GameSettings.Level(GameSettings.Effect.Glow) == 2;
+                bloom.highQualityFiltering.Override(full);                      // Ultra: the wide glow without its blocky steps
+                bloom.downscale.Override(full ? BloomDownscaleMode.Half : BloomDownscaleMode.Quarter);   // else the glow from a quarter-size picture: a phone's cheap bloom
+                // the glow is for lamps (a lens's own light, ~2-5), not for a surface the headlights burn white a few metres
+                // ahead: unclamped, a car's tail or the people at the stand (100+) had spread a white haze over the view
+                bloom.clamp.Override(6f);
+            }
         }
         foreach (var cam in Camera.allCameras)
         {

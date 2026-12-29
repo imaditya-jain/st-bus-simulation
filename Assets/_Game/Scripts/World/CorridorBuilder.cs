@@ -801,12 +801,23 @@ public static class CorridorBuilder
         var g = ws.Geo;
         int ic = g.Index(b.Centre);
         var o = g.pts[ic]; var across = g.right[ic]; var along = g.Tangent(ic);
-        float halfW = Mathf.Max(8f, (b.s1 - b.s0) * 0.5f);
-        float width = b.kind == "river" ? halfW * 0.75f : halfW * 0.45f;
-        if (ws.spec.CityFactor(b.Centre) < 0.5f) width = Mathf.Min(width, 12f);         // a town's river in its walled channel
         float y = Mathf.Min(g.pts[g.Index(b.s0)].y, g.pts[g.Index(b.s1)].y) - (b.kind == "river" ? 9.5f : b.kind == "canal" ? 5.5f : 4.5f) + (b.kind == "river" ? 3.2f : 1.6f);
         if (b.kind == "nala" && b.s1 - b.s0 <= 25f) return;
+        // the water reaches under the banks, 4 m past where they rise out of it (its sheet had ended 2 to 10 m short of
+        // them, its edge standing up to 1.6 m clear of the bed); the last 9 m are shallows (vertex colour, STBus/Water)
+        int k0 = 0;
+        foreach (var other in ws.spec.bridges) { if (other == b) break; if (other.Water) k0++; }
+        float shore = ws.Field.RiverShore(k0), width = shore + 4f, deep = Mathf.Max(shore * 0.35f, shore - 5f);
         int start = mk.v.Count;
+        mk.UseColours();
+        void Across(Vector3 c, Vector3 side, float along)
+        {
+            foreach (float d in new[] { width, deep, -deep, -width })
+            {
+                mk.v.Add(c + side * d); mk.uv.Add(new Vector2(along / 25f, 1f - d / width));
+                mk.col.Add(Mathf.Abs(d) < width ? new Color32(255, 255, 255, 255) : new Color32(0, 0, 0, 255));
+            }
+        }
         // in a town, along the river's real course (the terrain's channel follows it: TerrainField.RiverAt)
         int run = ws.spec.CityFactor(b.Centre) < 0.5f ? ws.spec.WaterRunNear(new Vector2(o.x, o.z), 80f) : -1;
         if (run >= 0)
@@ -817,10 +828,7 @@ public static class CorridorBuilder
             {
                 if (i > a0) acc += (W[i] - W[i - 1]).magnitude;
                 var t2 = (W[Mathf.Min(a1 - 1, i + 1)] - W[Mathf.Max(a0, i - 1)]).normalized;
-                var n3 = new Vector3(-t2.y, 0f, t2.x);
-                var c = new Vector3(W[i].x, y, W[i].y);
-                mk.v.Add(c + n3 * width); mk.uv.Add(new Vector2(acc / 25f, 0f));
-                mk.v.Add(c - n3 * width); mk.uv.Add(new Vector2(acc / 25f, 2f));
+                Across(new Vector3(W[i].x, y, W[i].y), new Vector3(-t2.y, 0f, t2.x), acc);
             }
         }
         else
@@ -828,14 +836,14 @@ public static class CorridorBuilder
         {
             float wig = 16f * Mathf.Sin(u / 85f) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(20f, 120f, Mathf.Abs(u)));
             var c = o + across * u + along * wig; c.y = y;
-            mk.v.Add(c + along * width); mk.uv.Add(new Vector2(u / 25f, 0f));
-            mk.v.Add(c - along * width); mk.uv.Add(new Vector2(u / 25f, 2f));
+            Across(c, along, u);
         }
-        for (int k = 0; k < (mk.v.Count - start) / 2 - 1; k++)
-        {
-            int a0 = start + 2 * k, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
-            mk.tris[0].AddRange(new[] { a0, a1, b0, b0, a1, b1 });
-        }
+        for (int k = 0; k < (mk.v.Count - start) / 4 - 1; k++)
+            for (int j = 0; j < 3; j++)
+            {
+                int a0 = start + 4 * k + j, b0 = a0 + 1, a1 = a0 + 4, b1 = a0 + 5;
+                mk.tris[0].AddRange(new[] { a0, a1, b0, b0, a1, b1 });
+            }
     }
 
     /// <summary>A double-track railway passing under the bridge (or across the road at a level crossing): ballast, sleepers, rails, overhead masts.</summary>
@@ -1047,7 +1055,7 @@ public static class CorridorBuilder
         var tm = go.AddComponent<TextMesh>();
         tm.font = font; tm.text = text; tm.fontSize = 120; tm.characterSize = letterHeight * 10f / 120f;
         tm.anchor = TextAnchor.MiddleCenter; tm.alignment = TextAlignment.Center; tm.color = color;
-        go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+        go.GetComponent<MeshRenderer>().sharedMaterial = Gfx.Lettering(font.material);
         return tm;
     }
 
@@ -1059,7 +1067,7 @@ public static class CorridorBuilder
         foreach (float x in new[] { -w * 0.5f + 0.3f, w * 0.5f - 0.3f }) Part(t, new Vector3(x, 1.25f, 0.08f), new Vector3(0.12f, 1.25f, 0.12f), a.post, true);
         Part(t, new Vector3(0f, cy, 0.02f), new Vector3(w, h, 0.06f), a.signGreen);
         Face(ws, t, sg.texture, new Vector3(0f, cy + 0.38f, -0.02f), 3.3f, 1.29f);
-        if (!string.IsNullOrEmpty(sg.text)) Text(t, sg.text, 0.42f, Color.white, new Vector3(0f, cy - 0.72f, -0.03f)).transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        if (!string.IsNullOrEmpty(sg.text)) Text(t, sg.text, 0.42f, Color.white, new Vector3(0f, cy - 0.72f, -0.03f));
     }
 
     static void Warning(WorldStreamer ws, Transform parent, float s, int side, string texture, string text)
@@ -1070,7 +1078,7 @@ public static class CorridorBuilder
         Part(t, new Vector3(0f, 1.2f, 0.08f), new Vector3(0.1f, 1.2f, 0.1f), a.post, true);
         Part(t, new Vector3(0f, 2.9f, 0.02f), new Vector3(1.9f, 1.05f, 0.05f), a.signYellow);
         if (texture != null && a.Sign(texture) != null) Face(ws, t, texture, new Vector3(0f, 2.9f, -0.01f), 1.86f, 1.02f);
-        else if (!string.IsNullOrEmpty(text)) Text(t, text, 0.2f, Color.black, new Vector3(0f, 2.9f, -0.04f)).transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        else if (!string.IsNullOrEmpty(text)) Text(t, text, 0.2f, Color.black, new Vector3(0f, 2.9f, -0.04f));
     }
 
     static void Wide(WorldStreamer ws, Transform parent, SignSpec sg)
@@ -1098,7 +1106,7 @@ public static class CorridorBuilder
         Part(t, new Vector3(mid, 6.2f, -0.3f), new Vector3(7.4f, 2.2f, 0.08f), a.signBlue);
         Face(ws, t, "gantry_samruddhi", new Vector3(mid - 1.6f, 6.2f, -0.35f), 4.0f, 1.13f);
         if (!string.IsNullOrEmpty(sg.texture)) Face(ws, t, sg.texture, new Vector3(mid + 2.3f, 6.45f, -0.35f), 2.6f, 1.0f);
-        if (!string.IsNullOrEmpty(sg.text)) Text(t, sg.text, 0.42f, Color.white, new Vector3(mid + 2.3f, 5.6f, -0.36f)).transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        if (!string.IsNullOrEmpty(sg.text)) Text(t, sg.text, 0.42f, Color.white, new Vector3(mid + 2.3f, 5.6f, -0.36f));
     }
 
     /// <summary>

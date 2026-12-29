@@ -21,6 +21,7 @@ Shader "STBus/FarLand"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _HazeDistance;
@@ -37,6 +38,9 @@ Shader "STBus/FarLand"
                 o.pos = TransformWorldToHClip(w);
                 o.n = TransformObjectToWorldNormal(i.n);
                 o.col = i.col;
+                #if !defined(UNITY_COLORSPACE_GAMMA)
+                    o.col.rgb = SRGBToLinear(o.col.rgb);                // vertex colours are display values
+                #endif
                 o.dist = distance(w.xz, _WorldSpaceCameraPos.xz);
                 return o;
             }

@@ -26,3 +26,7 @@ store/*.zip
 Staging/Sounds/
 Staging/cgtrader-profile/
 Staging/cgtrader-thumbs/
+
+# build and script leftovers, made again when needed
+.utmp/
+__pycache__/

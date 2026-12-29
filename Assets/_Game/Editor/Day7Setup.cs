@@ -212,16 +212,20 @@ public static class Day7Setup
             GameObjectUtility.SetStaticEditorFlags(dash, StaticEditorFlags.BatchingStatic);
         }
 
-        // a few trees from the route builder, if a route has been built
-        var tree = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/CityProps/nagpur_wardha_Tree_Round.prefab");
-        var tall = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/CityProps/nagpur_wardha_Tree_Tall.prefab");
+        // the drive's own trees (VegetationFactory's), the species in turn; MenuGround sets them on the land
+        var species = new System.Collections.Generic.List<GameObject>();
+        foreach (string n in new[] { "Neem", "Mango", "Eucalyptus", "Tamarind", "Gulmohar", "Palm", "Babool", "Peepal", "Teak", "Amaltas", "Banyan", "Ashoka" })
+        {
+            var one = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Vegetation/Tree_{n}.prefab");
+            if (one != null) species.Add(one);
+        }
         var rnd = new System.Random(3);
-        for (int i = 0; i < 40 && tree != null; i++)
+        for (int i = 0; i < 40 && species.Count > 0; i++)
         {
             float side = i % 2 == 0 ? -1f : 1f;
             float x = side * (12f + (float)rnd.NextDouble() * 60f) - 1.75f;
             float z = -120f + (float)rnd.NextDouble() * 240f;
-            var t = (GameObject)PrefabUtility.InstantiatePrefab(rnd.NextDouble() < 0.7 || tall == null ? tree : tall);
+            var t = (GameObject)PrefabUtility.InstantiatePrefab(species[(i * 7 + i / 5) % species.Count]);
             t.transform.position = new Vector3(x, 0f, z);
             t.transform.rotation = Quaternion.Euler(0f, (float)rnd.NextDouble() * 360f, 0f);
             float sc = 0.8f + (float)rnd.NextDouble() * 0.6f;

@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>
 /// Play-mode checks:  ROUTE=nagpur_amravati [NIGHT=1] [PROBE=1] [MENU=1] Unity -batchmode -projectPath . -executeMethod PlayShotsRunner.Run
 /// (no -nographics, no -quit). Pictures in Logs/shots/play_* (night_* with NIGHT=1); PROBE=1 runs the off-road ground check;
-/// MENU=1 photographs the title, hub and settings screens instead (menu_*).
+/// MENU=1 photographs the title, hub and settings screens instead (menu_*); GFX=all the graphics effects (GfxShots, gfx_*).
 /// Entering Play mode reloads the script domain, which drops ordinary event hooks, so the request is kept in SessionState
 /// and picked up again by the [InitializeOnLoad] constructor after the reload.
 /// </summary>
@@ -59,6 +59,7 @@ public static class PlayShotsRunner
         };
         UnityEditorBridge.AddFrame = tex => enc?.AddFrame(tex);
         UnityEditorBridge.EndVideo = () => { enc?.Dispose(); enc = null; };
+        if (!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("GFX"))) { new GameObject("GfxShots").AddComponent<GfxShots>(); return; }
         if (System.Environment.GetEnvironmentVariable("PROBE") == "1") new GameObject("GroundProbe").AddComponent<GroundProbe>();
         else new GameObject("PlayShots").AddComponent<PlayShots>().prefix = (night ? "night_" : "play_") + id;
     }

@@ -9,7 +9,7 @@ TerrainLayer:
   m_Name: Layer_BlackSoil
   m_DiffuseTexture: {fileID: 2800000, guid: 07274d674e52160c4ad5c58735717cd6, type: 3}
   m_NormalMapTexture: {fileID: 2800000, guid: 96fa558b283f2d171a33bfbe28cd3deb, type: 3}
-  m_MaskMapTexture: {fileID: 0}
+  m_MaskMapTexture: {fileID: 2800000, guid: 41cd45a8b1a7c986173b251932f2148b, type: 3}
   m_TileSize: {x: 8, y: 8}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
@@ -19,5 +19,5 @@ TerrainLayer:
   m_DiffuseRemapMin: {x: 0, y: 0, z: 0, w: 0}
   m_DiffuseRemapMax: {x: 1, y: 1, z: 1, w: 1}
   m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
-  m_MaskMapRemapMax: {x: 1, y: 1, z: 1, w: 1}
+  m_MaskMapRemapMax: {x: 0, y: 1, z: 1, w: 1}
   m_SmoothnessSource: 1

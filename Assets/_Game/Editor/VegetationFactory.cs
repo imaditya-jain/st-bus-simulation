@@ -75,8 +75,10 @@ public static class VegetationFactory
     {
         if (painted)
         {
-            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/Textures/trunk_painted.png");
-            var pm = Day1Setup.Mat("Veg_TrunkPainted", Color.white, 0.12f, 0f, tex);
+            // the photographed bark; the white and red paint is put on by height in the shader (STBus/Object, _PaintTop)
+            var photo = RoadBuilder.FindPolyHaven("bark_brown_01");
+            var pm = RoadBuilder.WithNormal(Day1Setup.Mat("Veg_TrunkPainted", Color.white, 0.12f, 0f, photo), photo, 0.8f);
+            if (pm.HasProperty("_PaintTop")) pm.SetFloat("_PaintTop", 1.2f);
             pm.enableInstancing = true;
             return pm;
         }

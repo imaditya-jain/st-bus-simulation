@@ -49,6 +49,40 @@ public static class GameSettings
     public static float GameMinutesPerRealSecond => DaySpeed == 1 ? 1f / 60f : DaySpeed == 2 ? 10f / 60f : 1f;
     public static bool Manual => Transmission == 1;
 
+    // ---- the graphics effects, one by one (Settings > EFFECTS) -----------------------------
+    /// <summary>Reflections: wet roads and rivers mirror what stands on them. Fog: light in the air (mist, sun rays, haze that
+    /// glows towards the sun). Glow: bloom. Shadows: soft edges. Grading: the picture's colours by hour and weather.
+    /// Particles: dust, spray, smoke, sparks. Detail: raised ground, stones, road studs, parts on the bus,
+    /// no two plants alike. MotionBlur. Wind: trees, crops and grass move in it. DepthOfField: the far land goes soft.</summary>
+    public enum Effect { Reflections, Fog, Glow, Shadows, Grading, Particles, Detail, MotionBlur, Wind, DepthOfField }
+    /// <summary>The player's choice for each effect: 0 Auto (as the graphics preset has it), 1 Off, 2 On.</summary>
+    public static readonly int[] Effects = new int[10];
+    public static readonly string[] EffectChoices = { "Auto", "Off", "On" };
+    // what Auto means on each preset: 0 none, 1 light, 2 full. High keeps to what a Galaxy A35 class phone can carry
+    static readonly int[,] EffectByPreset =
+    {
+        //          Low  Medium  High  Ultra
+        /* Reflections */ { 0, 0, 1, 2 },
+        /* Fog         */ { 0, 0, 1, 2 },
+        /* Glow        */ { 0, 0, 1, 2 },
+        /* Shadows     */ { 0, 0, 1, 2 },
+        /* Grading     */ { 0, 1, 1, 2 },
+        /* Particles   */ { 0, 1, 2, 2 },
+        /* Detail      */ { 0, 1, 1, 2 },
+        /* MotionBlur  */ { 0, 0, 0, 1 },
+        /* Wind        */ { 0, 1, 1, 1 },
+        /* DepthOfField*/ { 0, 0, 0, 1 },
+    };
+
+    /// <summary>How much of an effect is drawn: 0 none, 1 light, 2 full. "On" gives at least the light version on any preset.</summary>
+    public static int Level(Effect e)
+    {
+        int auto = EffectByPreset[(int)e, P], pick = Effects[(int)e];
+        return pick == 1 ? 0 : pick == 2 ? Mathf.Max(1, auto) : auto;
+    }
+
+    public static void SetEffect(Effect e, int choice) { Effects[(int)e] = Mathf.Clamp(choice, 0, 2); Apply(); }
+
     static bool loaded;
     static float renderScaleOverride = -1f;
     static bool shadowsOff;
@@ -69,7 +103,8 @@ public static class GameSettings
     // the A35's GPU a frame, 17-28 fps)
     public static float BaseRenderScale => Resolution > 0 ? Mathf.Clamp(Resolution / 100f, 0.5f, 1f) : By(0.55f, 0.65f, 0.75f, 0.9f);
     public static float RenderScale => renderScaleOverride > 0f ? renderScaleOverride : BaseRenderScale;
-    public static float ShadowDistance => By(0f, 35f, 45f, 70f) * ShadowScale;
+    // (Low draws no shadows; a player who switches soft shadows on there gets short ones)
+    public static float ShadowDistance => (P == 0 && Effects[(int)Effect.Shadows] == 2 ? 30f : By(0f, 35f, 45f, 80f)) * ShadowScale;
     /// <summary>Kept for the bench tools; always 1 in play (nothing shortens the player's shadows).</summary>
     public static float ShadowScale = 1f;
     public static float TrafficScale => By(0.55f, 1f, 1.1f, 1.2f);
@@ -95,7 +130,9 @@ public static class GameSettings
     public static int Version { get; private set; }
 
     public static LightShadows SunShadows =>
-        shadowsOff || Graphics == Preset.Low ? LightShadows.None : softOff || Graphics < Preset.High ? LightShadows.Hard : LightShadows.Soft;
+        shadowsOff || ShadowDistance <= 0f ? LightShadows.None : softOff || Level(Effect.Shadows) == 0 ? LightShadows.Hard : LightShadows.Soft;
+    /// <summary>The picture is drawn in high dynamic range: the glow of lamps, the mist's light and the mirrors on a wet road need it.</summary>
+    public static bool Hdr => AtLeastHigh || Level(Effect.Glow) > 0 || Level(Effect.Fog) > 0;
 
     // ---- load / save / apply ---------------------------------------------------------------
 
@@ -129,6 +166,7 @@ public static class GameSettings
         Mirrors = PlayerPrefs.GetInt("set_mirrors", 1) == 1;
         LookAround = PlayerPrefs.GetInt("set_look", 1) == 1;
         ViewWidth = Mathf.Clamp(PlayerPrefs.GetInt("set_fov", 1), 0, 2);
+        for (int i = 0; i < Effects.Length; i++) Effects[i] = Mathf.Clamp(PlayerPrefs.GetInt("set_fx_" + (Effect)i, 0), 0, 2);
     }
 
     public static void Save()
@@ -148,6 +186,7 @@ public static class GameSettings
         PlayerPrefs.SetInt("set_mirrors", Mirrors ? 1 : 0);
         PlayerPrefs.SetInt("set_look", LookAround ? 1 : 0);
         PlayerPrefs.SetInt("set_fov", ViewWidth);
+        for (int i = 0; i < Effects.Length; i++) PlayerPrefs.SetInt("set_fx_" + (Effect)i, Effects[i]);
         PlayerPrefs.Save();
     }
 
@@ -216,14 +255,15 @@ public static class GameSettings
         {
             SetPipeline("renderScale", RenderScale);
             SetPipeline("shadowDistance", shadowsOff ? 0f : ShadowDistance);
-            // one cascade, Ultra two (each cascade draws the shadow casters again)
-            SetPipeline("shadowCascadeCount", Graphics == Preset.Ultra ? 2 : 1);
+            // one cascade, Ultra two (each cascade draws the shadow casters again), three with its full soft shadows: the
+            // nearest one covers a few metres, so an edge by the bus is fine-grained and one far off is broad
+            SetPipeline("shadowCascadeCount", Graphics == Preset.Ultra ? (Level(Effect.Shadows) == 2 ? 3 : 2) : 1);
             SetPipeline("mainLightShadowmapResolution", Graphics >= Preset.High ? 2048 : 1024);
-            SetPipeline("supportsSoftShadows", Graphics >= Preset.High && !softOff);
+            SetPipeline("supportsSoftShadows", Level(Effect.Shadows) > 0 && !softOff);
             // smooth edges by FXAA on the camera (PostFxQuality), not MSAA: on a tile GPU the multisampled picture's
             // resolve at full size had been the costliest pass
             SetPipeline("msaaSampleCount", 1);
-            SetPipeline("supportsHDR", Graphics >= Preset.High);              // the glow (bloom) of lamps and the low sun
+            SetPipeline("supportsHDR", Hdr);                                  // the glow (bloom) of lamps and the low sun, the mist
             SetPipeline("maxAdditionalLightsCount", By(0, 1, 2, 4));
             if (GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urp)
             {
